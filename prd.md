@@ -204,6 +204,18 @@ A map of **countries, not people**: one dot per country, sized by the number of 
 
 ---
 
+### 6.12 Taste Explorer (opt-in)
+
+A way to see listeners with similar taste while waiting for an Audio Twin. It shows **taste only** and is **off by default**.
+
+- **Opt-in:** an unticked checkbox on the post form (shown only when you've entered top artists or songs), or the "Turn on Explore" button on `/explore`. You can turn it off ("Hide me") at any time.
+- **Fair both ways:** you can only browse while you're listed yourself, and only if you've given top artists or songs.
+- **What a listing shows:** an alias derived from a peppered hash ("Listener 7F3A"), country, top 5 artists and songs, and a taste-match % (artists 60% / songs 40%, overlap ÷ shorter list). Names you share are highlighted.
+- **Never shown:** city, age, star sign, listening time, join date, gift song, email, handle, or anything from the twin card. No messaging, no profile pages, no search.
+- **Limits:** up to 40 listings, most similar first; only active or matched cards. Paused, hidden or deleted cards drop out immediately.
+- **Edit my top 5:** `/explore` has a small form (`POST /api/me/taste`) that changes only the taste lists.
+- **API:** `POST /api/me/explore {optIn}`, `GET /api/explore` (auth required). Migration `0004_explore.sql` adds `entries.explore_opt_in`.
+
 ## 7. Data model
 
 Cloudflare **D1** (SQLite). All timestamps are UTC.

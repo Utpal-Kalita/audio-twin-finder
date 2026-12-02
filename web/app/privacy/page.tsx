@@ -14,7 +14,9 @@ export default function Privacy() {
         <h2>What we don&rsquo;t keep</h2>
         <p>No real names, no photos, no Spotify account data, no tracking or advertising cookies. Your IP address is used only briefly to stop spam and is never stored with your card.</p>
         <h2>Who sees what</h2>
-        <p>Nobody can browse or search cards. Before a match, nobody sees anything about you. A possible twin sees only the gift song from <i>their own</i> card. After you <b>both</b> confirm, you each see the details that matched. A handle is shown only if you <b>both</b> share one.</p>
+        <p>Nobody can browse or search twin cards. Before a match, nobody sees anything about you. A possible twin sees only the gift song from <i>their own</i> card. After you <b>both</b> confirm, you each see the details that matched. A handle is shown only if you <b>both</b> share one.</p>
+        <h2>Explore (optional)</h2>
+        <p>Explore is <b>off unless you turn it on</b>. If you do, other people who also turned it on can see an alias (like &ldquo;Listener 7F3A&rdquo;), your country, your top 5 artists and songs, and how much your taste overlaps with theirs. Explore <b>never</b> shows your city, age, star sign, listening time, join date, email, handle or anything from your twin card. You can turn it off at any time.</p>
         <h2>Deleting</h2>
         <p>&ldquo;Delete my card&rdquo; removes your card, any match and any handle immediately. Every card is deleted automatically 90 days after launch.</p>
         <h2>Legal basis</h2>

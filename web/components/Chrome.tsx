@@ -7,6 +7,7 @@ export function TopBar() {
       <Link href="/" className="logo"><Logo /> Audio Twin Finder</Link>
       <nav aria-label="Main">
         <Link href="/me/">My card</Link>
+        <Link href="/explore/">Explore</Link>
         <Link href="/privacy/">Privacy</Link>
       </nav>
     </header>

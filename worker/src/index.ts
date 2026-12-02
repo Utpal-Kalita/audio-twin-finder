@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { decrypt, encrypt, newId, randomToken, sha256 } from './crypto';
-import { LISTEN_TIMES, SIGNS, SIMILAR_MIN, bestCandidate, normalizeCity, normalizeItem, similarity, type EntryHalves, type Person, type Taste } from './match';
+import { LISTEN_TIMES, SIGNS, SIMILAR_MIN, tasteCompatibility, bestCandidate, normalizeCity, normalizeItem, similarity, type EntryHalves, type Person, type Taste } from './match';
 
 export interface Env {
   DB: D1Database;
@@ -44,6 +44,7 @@ const createSchema = z.object({
   twin: twinSchema,
   self: personSchema,
   taste: tasteSchema,
+  explore: z.boolean().default(false),
   email: z.string().trim().email().max(200).optional().or(z.literal('').transform(() => undefined)),
   consents: z.object({ age16: z.literal(true), purpose: z.literal(true), reveal: z.literal(true) }),
   turnstileToken: z.string().optional(),
@@ -68,7 +69,7 @@ interface EntryRow {
   t_join_year: number; t_join_month: number | null; t_gift_song: string; t_gift_artist: string;
   s_city: string; s_country: string; s_age: number; s_sign: string; s_listen_time: string;
   s_join_year: number; s_join_month: number | null;
-  edits_day: string | null; edits_count: number; expires_at: string; top_artists: string; top_songs: string; similar_notified: string; similar_notified_at: string | null;
+  edits_day: string | null; edits_count: number; expires_at: string; top_artists: string; top_songs: string; explore_opt_in: number; similar_notified: string; similar_notified_at: string | null;
 }
 interface MatchRow {
   id: string; entry_a: string; entry_b: string; score_ab: number; score_ba: number; state: string;
@@ -292,7 +293,7 @@ app.post('/api/entries', async (c) => {
     id, access_hash: await sha256(access), email_hash: emailHash, email_enc: emailEnc,
     status: d.email ? 'pending_verify' : 'active',
     ...personColumns('t', d.twin), t_gift_song: d.twin.giftSong, t_gift_artist: d.twin.giftArtist,
-    ...personColumns('s', d.self), ...tasteColumns(d.taste),
+    ...personColumns('s', d.self), ...tasteColumns(d.taste), explore_opt_in: d.explore ? 1 : 0,
     created_at: t, updated_at: t, expires_at: c.env.SUNSET_DATE,
   };
   const keys = Object.keys(cols);
@@ -422,6 +423,7 @@ app.get('/api/me', async (c) => {
     twin: { ...personOut(e, 't'), giftSong: e.t_gift_song, giftArtist: e.t_gift_artist },
     self: personOut(e, 's'),
     taste: rowTaste(e),
+    explore: !!e.explore_opt_in,
     match,
   });
 });
@@ -455,6 +457,23 @@ app.patch('/api/me', async (c) => {
   await c.env.DB.prepare(`UPDATE entries SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...keys.map((k) => cols[k]), e.id).run();
   await matchAndNotify(c.env, e.id, { similar: true });
   return c.json({ ok: true });
+});
+
+// Update only the poster's own top 5 lists (doesn't touch the card or any match).
+app.post('/api/me/taste', async (c) => {
+  const e = c.get('entry');
+  const parsed = tasteSchema.safeParse(await c.req.json().catch(() => null));
+  if (!parsed.success) return c.json({ error: 'Up to 5 artists and 5 songs, please.' }, 400);
+  const t = tasteColumns(parsed.data);
+  await c.env.DB.prepare('UPDATE entries SET top_artists = ?, top_songs = ?, updated_at = ? WHERE id = ?').bind(t.top_artists, t.top_songs, now(), e.id).run();
+  return c.json({ ok: true });
+});
+
+app.post('/api/me/explore', async (c) => {
+  const e = c.get('entry');
+  const { optIn } = (await c.req.json().catch(() => ({}))) as { optIn?: boolean };
+  await c.env.DB.prepare('UPDATE entries SET explore_opt_in = ?, updated_at = ? WHERE id = ?').bind(optIn ? 1 : 0, now(), e.id).run();
+  return c.json({ ok: true, explore: !!optIn });
 });
 
 app.post('/api/me/pause', async (c) => {
@@ -629,6 +648,29 @@ app.post('/api/similar/request', async (c) => {
   ]);
   await notify(c.env, other.id, 'Someone might be your Audio Twin', `A ${sim.percent}% match asked to connect. Nothing is shared unless you say yes: ${c.env.WEB_ORIGIN}/me/`);
   return c.json({ ok: true });
+});
+
+// ---------- Taste Explorer (opt-in, taste only) ----------
+// Shows ONLY: an alias, country, own top artists/songs and a taste score. Never city, age, sign,
+// listening time, join date, twin-card fields or ids. You must be opted in (and have taste lists) to browse.
+
+app.use('/api/explore', auth);
+app.get('/api/explore', async (c) => {
+  const e = c.get('entry');
+  if (!e.explore_opt_in) return c.json({ error: 'Turn on Explore to browse, so it\u2019s fair both ways.' }, 403);
+  const mine = rowTaste(e);
+  if (!mine.artists.length && !mine.songs.length) return c.json({ error: 'Add your top artists or songs first.' }, 403);
+  const { results } = await c.env.DB.prepare(
+    "SELECT id, s_country, top_artists, top_songs FROM entries WHERE explore_opt_in = 1 AND status IN ('active','matched') AND id != ? ORDER BY updated_at DESC LIMIT 500",
+  ).bind(e.id).all<{ id: string; s_country: string; top_artists: string; top_songs: string }>();
+  const rows = await Promise.all(results.map(async (r) => {
+    const t = rowTaste(r as unknown as EntryRow);
+    if (!t.artists.length && !t.songs.length) return null;
+    const score = tasteCompatibility(mine, t);
+    return { alias: 'Listener ' + (await sha256(r.id + c.env.PEPPER)).slice(0, 4).toUpperCase(), country: r.s_country, artists: t.artists, songs: t.songs, ...score };
+  }));
+  const list = rows.filter((x): x is NonNullable<typeof x> => !!x).sort((a, b) => b.percent - a.percent || b.sharedArtists - a.sharedArtists);
+  return c.json({ total: list.length, items: list.slice(0, 40) });
 });
 
 // ---------- world map: aggregate counts only ----------

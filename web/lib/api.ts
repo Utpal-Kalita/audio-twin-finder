@@ -36,6 +36,7 @@ export interface MeResponse {
   twin: PersonOut & { giftSong: string; giftArtist: string };
   self: PersonOut;
   taste: { artists: string[]; songs: string[] };
+  explore: boolean;
   match: null | {
     state: 'candidate' | 'confirmed';
     kind: 'exact' | 'similar';
@@ -60,3 +61,5 @@ export interface SimilarItem {
   sharedArtists: number;
   sharedSongs: number;
 }
+
+export interface ExploreItem { alias: string; country: string; artists: string[]; songs: string[]; percent: number; sharedArtists: number; sharedSongs: number }
