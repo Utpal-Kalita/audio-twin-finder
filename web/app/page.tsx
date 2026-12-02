@@ -3,10 +3,11 @@ import { Footer, TopBar } from '@/components/Chrome';
 import { ArrowRight, Check, EyeOff, Hourglass, Lock, Plus, Swap, Trash } from '@/components/Icons';
 import { Stats } from '@/components/Stats';
 import { TwinCard } from '@/components/TwinCard';
+import { WorldMap } from '@/components/WorldMap';
 
 // Illustrative example cards (not real people).
-const yours = { city: 'lisbon', country: 'PT', age: 27, sign: 'leo', listenTime: 'late_night', joinYear: 2015, joinMonth: 4, giftSong: 'Your gift song', giftArtist: 'Their top artist' };
-const theirs = { city: 'são paulo', country: 'BR', age: 25, sign: 'pisces', listenTime: 'evening', joinYear: 2013, joinMonth: 9, giftSong: 'Their gift song', giftArtist: 'Your top artist' };
+const yours = { city: 'lisbon', country: 'PT', age: 27, sign: 'leo', listenTime: 'late_night', joinYear: 2015, joinMonth: 4 };
+const theirs = { city: 'são paulo', country: 'BR', age: 25, sign: 'pisces', listenTime: 'evening', joinYear: 2013, joinMonth: 9 };
 
 const faqs = [
   ['Is this Spotify?', 'No. Audio Twin Finder is a fan-made site with no connection to Spotify. Spotify doesn’t share who your twin is, with us or anyone else, so the only way to find each other is for both of you to post.'],
@@ -38,13 +39,19 @@ export default function Home() {
           </div>
         </section>
 
+        <section className="wrap band" aria-labelledby="map" style={{ paddingTop: 0 }}>
+          <h2 id="map">Where listeners are looking from.</h2>
+          <p className="sub">Every dot is a country, sized by how many people posted their card from there. Your twin lives somewhere else.</p>
+          <WorldMap />
+        </section>
+
         <section className="wrap band" aria-labelledby="how">
           <h2 id="how">Two cards. Pointing at each other.</h2>
           <p className="sub">Wrapped paired you with a listener in another country and showed each of you a few details. Here, those details meet in the middle.</p>
           <div className="steps">
             <div className="step">
               <h3>You post your card.</h3>
-              <p>Type in your twin&rsquo;s city, age, sign, listening time, join date and gift song, plus the same details about you. About a minute.</p>
+              <p>Type in your twin&rsquo;s city, age, sign, listening time and join date, plus the same details about you. Add your own top 5 artists and songs if you like. About a minute.</p>
             </div>
             <div className="step">
               <h3>Your twin posts theirs.</h3>
@@ -52,7 +59,7 @@ export default function Home() {
             </div>
             <div className="step">
               <h3>You both decide.</h3>
-              <p>Confirm the gift song, see what matched, then choose whether to swap a handle. Either of you can walk away at any step.</p>
+              <p>No exact twin yet? We show close matches as a percentage, like 82%. Either of you can say yes, see what matched, and swap a handle, or walk away.</p>
             </div>
           </div>
         </section>

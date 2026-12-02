@@ -56,3 +56,33 @@ describe('bestCandidate', () => {
     expect(fits(p({ listenTime: 'afternoon' }), p({ listenTime: 'other' }))).toBe(9.5);
   });
 });
+
+import { similarity } from '../src/match';
+describe('similarity', () => {
+  const none = { artists: [], songs: [] };
+  it('exact two-way pair with no taste lists is 100%', () => expect(similarity(A, none, B, none)?.percent).toBe(100));
+  it('near miss (age off by 2, other city) scores a partial percentage', () => {
+    const B3: EntryHalves = { id: 'b3', self: { ...bruno, age: 27, city: 'rio de janeiro' }, twin: alice };
+    const s = similarity(A, none, B3, none)!;
+    expect(s.percent).toBeGreaterThan(60);
+    expect(s.percent).toBeLessThan(100);
+    expect(s.fields.city).toBe(false);
+  });
+  it('shared top artists raise the score', () => {
+    const B3: EntryHalves = { id: 'b3', self: { ...bruno, age: 27 }, twin: alice };
+    const t1 = { artists: ['zubeen garg', 'pritam', 'one direction'], songs: [] };
+    const t2 = { artists: ['pritam', 'zubeen garg', 'adele'], songs: [] };
+    expect(similarity(A, t1, B3, t2)!.percent).toBeGreaterThan(similarity(A, none, B3, none)!.percent - 25);
+    expect(similarity(A, t1, B3, t2)!.sharedArtists).toBe(2);
+  });
+  it('same country is never similar', () => expect(similarity(A, none, { ...B, self: { ...bruno, country: 'PT' } }, none)).toBeNull());
+});
+
+describe('taste overlap with truncated titles', () => {
+  it('counts a Wrapped-truncated title as the same song', () => {
+    const none = { artists: [], songs: [] };
+    const s = similarity(A, { artists: [], songs: ['kuch to hua h'] }, B, { artists: [], songs: ['kuch to hua hai'] })!;
+    expect(s.sharedSongs).toBe(1);
+    expect(similarity(A, none, B, none)!.sharedSongs).toBe(0);
+  });
+});

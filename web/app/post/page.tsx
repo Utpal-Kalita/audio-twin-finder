@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { TopBar } from '@/components/Chrome';
 import { Alert, ArrowLeft, ArrowRight, Info, Lock } from '@/components/Icons';
 import { api, setToken } from '@/lib/api';
+import { ScreenshotReader, type ReadResult } from '@/components/ScreenshotReader';
 import { EMAIL_ENABLED, LISTEN_TIMES, MONTHS, SIGNS, countries } from '@/lib/constants';
 
 interface PersonForm { city: string; country: string; age: string; sign: string; listenTime: string; joinYear: string; joinMonth: string }
@@ -58,8 +59,8 @@ function PersonFields({ value, onChange, whose }: { value: PersonForm; onChange:
         </div>
         <div className="field">
           <span className="label" id={`${id}-join`}>{they ? 'Joined Spotify' : 'You joined Spotify'}</span>
-          <div className="row">
-            <select aria-labelledby={`${id}-join`} aria-label="Month" className="input" value={value.joinMonth} onChange={set('joinMonth')}>
+          <div className="row" role="group" aria-labelledby={`${id}-join`}>
+            <select aria-label="Month" className="input" value={value.joinMonth} onChange={set('joinMonth')}>
               <option value="">Month</option>
               {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
             </select>
@@ -91,6 +92,34 @@ function PersonFields({ value, onChange, whose }: { value: PersonForm; onChange:
   );
 }
 
+function TasteFields({ artists, songs, setArtists, setSongs }: { artists: string[]; songs: string[]; setArtists: (v: string[]) => void; setSongs: (v: string[]) => void }) {
+  const list = (vals: string[], set: (v: string[]) => void, label: string, ph: string) => (
+    <fieldset className="field">
+      <legend>{label}</legend>
+      <ol className="top5">
+        {vals.map((v, i) => (
+          <li key={i}>
+            <input className="input" aria-label={`${label} ${i + 1}`} placeholder={i === 0 ? ph : ''} value={v} maxLength={120}
+              onChange={(e) => { const n = [...vals]; n[i] = e.target.value; set(n); }} />
+          </li>
+        ))}
+      </ol>
+    </fieldset>
+  );
+  return (
+    <div className="taste">
+      <div>
+        <p className="label">Your Wrapped top 5 <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></p>
+        <p className="hint" style={{ color: 'var(--text-dim)', fontSize: '0.875rem', marginTop: 4 }}>From your own &ldquo;Your top artists&rdquo; and &ldquo;Your top songs&rdquo; slides. If there&rsquo;s no exact twin, shared taste helps us suggest close matches. Never shown to anyone.</p>
+      </div>
+      <div className="grid2">
+        {list(artists, setArtists, 'Top artists', 'e.g. Zubeen Garg')}
+        {list(songs, setSongs, 'Top songs', 'e.g. Sopunor Moromi')}
+      </div>
+    </div>
+  );
+}
+
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; theme?: string }) => void } } }
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
@@ -116,6 +145,8 @@ export default function PostPage() {
   const [twin, setTwin] = useState<PersonForm>(emptyPerson);
   const [gift, setGift] = useState({ song: '', artist: '' });
   const [self, setSelf] = useState<PersonForm>(emptyPerson);
+  const [artists, setArtists] = useState<string[]>(['', '', '', '', '']);
+  const [songs, setSongs] = useState<string[]>(['', '', '', '', '']);
   const [email, setEmail] = useState('');
   const [consent, setConsent] = useState({ age16: false, purpose: false, reveal: false });
   const [turnstile, setTurnstile] = useState('');
@@ -124,11 +155,31 @@ export default function PostPage() {
   const top = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => { top.current?.focus(); }, [step]);
+  const [filled, setFilled] = useState<string | null>(null);
+
+  function applyRead(r: ReadResult) {
+    const got: string[] = [];
+    if (r.twin) {
+      const t = r.twin;
+      const lower = t.countryName?.toLowerCase();
+      const code = lower ? countries().find((c) => c.name.toLowerCase() === lower)?.code : undefined;
+      setTwin((cur) => ({
+        city: t.city ?? cur.city, country: code ?? cur.country, age: t.age ? String(t.age) : cur.age,
+        sign: t.sign ?? cur.sign, listenTime: t.listenTime ?? cur.listenTime,
+        joinYear: t.joinYear ? String(t.joinYear) : cur.joinYear, joinMonth: t.joinMonth ? String(t.joinMonth) : cur.joinMonth,
+      }));
+      got.push('your twin card');
+    }
+    const pad = (xs: string[]) => [...xs, '', '', '', '', ''].slice(0, 5);
+    if (r.artists?.length) { setArtists(pad(r.artists)); got.push(`${r.artists.length} top artists`); }
+    if (r.songs?.length) { setSongs(pad(r.songs)); got.push(`${r.songs.length} top songs`); }
+    setFilled(got.length ? `Filled in ${got.join(', ')}. Please check each field.` : 'We couldn\u2019t read those. Try a sharper screenshot, or fill it in by hand.');
+  }
 
   function next() {
     setError(null);
     if (step === 0) {
-      const e = validPerson(twin) ?? (!gift.song.trim() || !gift.artist.trim() ? 'Add the gift song and artist from the card.' : null);
+      const e = validPerson(twin) ?? (!!gift.song.trim() !== !!gift.artist.trim() ? 'Add both the gift song and its artist, or leave both empty.' : null);
       if (e) return setError(e);
     }
     if (step === 1) {
@@ -147,7 +198,7 @@ export default function PostPage() {
     try {
       const r = await api<{ token: string; status: string }>('/api/entries', {
         method: 'POST', token: null,
-        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
+        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), taste: { artists: artists.map((x) => x.trim()).filter(Boolean), songs: songs.map((x) => x.trim()).filter(Boolean) }, email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
       });
       setToken(r.token);
       router.push(`/me/?new=1#t=${r.token}`);
@@ -174,12 +225,14 @@ export default function PostPage() {
         <p className="sub">{subs[step]}</p>
 
         <form onSubmit={(e) => { e.preventDefault(); step < 2 ? next() : submit(); }} noValidate>
+          {step === 0 && <ScreenshotReader onRead={applyRead} />}
+          {filled && step < 2 && <p className="callout" role="status" style={{ marginTop: 'var(--s-4)' }}><Info />{filled}</p>}
           {step === 0 && (
             <div className="panel tangerine">
               <PersonFields value={twin} onChange={setTwin} whose="twin" />
               <div className="grid2">
                 <div className="field">
-                  <label htmlFor="gs">Gift song</label>
+                  <label htmlFor="gs">Gift song <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(if your card shows one)</span></label>
                   <input id="gs" className="input" placeholder="Song title" value={gift.song} onChange={(e) => setGift({ ...gift, song: e.target.value })} maxLength={120} />
                 </div>
                 <div className="field">
@@ -193,6 +246,7 @@ export default function PostPage() {
           {step === 1 && (
             <div className="panel lilac">
               <PersonFields value={self} onChange={setSelf} whose="self" />
+              <TasteFields artists={artists} songs={songs} setArtists={setArtists} setSongs={setSongs} />
               <div className="callout"><Info /><span><b>Why we ask.</b> We only call it a match when your card describes them <i>and</i> their card describes you. That&rsquo;s how we keep strangers from being paired by mistake.</span></div>
             </div>
           )}

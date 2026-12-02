@@ -107,3 +107,75 @@ export function bestCandidate(
   }
   return best;
 }
+
+// ---------- similar matches (no exact two-way match yet) ----------
+
+export interface Taste { artists: string[]; songs: string[] }
+
+/** Normalize a free-text taste item: "JAY-Z, Alicia Keys" style noise removed. */
+export function normalizeItem(raw: string): string {
+  return normalizeCity(raw); // same rules: accents, case, punctuation
+}
+
+/** Same item, allowing for Wrapped's own truncation ("kuch to hua h" vs "kuch to hua hai"). */
+function sameItem(x: string, y: string): boolean {
+  if (x === y) return true;
+  const [s, l] = x.length < y.length ? [x, y] : [y, x];
+  return s.length >= 5 && l.startsWith(s);
+}
+
+function overlap(a: string[], b: string[]): number {
+  if (!a.length || !b.length) return 0;
+  return a.filter((x) => b.some((y) => sameItem(x, y))).length;
+}
+
+/** Soft card fit: same field weights as `fits`, but city/sign are scored instead of gated. 0..10 */
+export function softFit(card: Person, actual: Person): number {
+  const city = card.city === actual.city && card.country === actual.country ? 3 : card.country === actual.country ? 1 : 0;
+  const sign = card.sign === actual.sign ? 1 : 0;
+  return city + joinScore(card, actual) + ageScore(card.age, actual.age) + sign + listenScore(card.listenTime, actual.listenTime);
+}
+
+export const SIMILAR_MIN = 60;
+
+export interface Similarity {
+  percent: number;          // 0..100
+  cardPercent: number;      // how well the two cards describe each other
+  sharedArtists: number;
+  sharedSongs: number;
+  fields: { city: boolean; age: boolean; sign: boolean; listenTime: boolean; joined: boolean };
+}
+
+/**
+ * Similarity between two entries, 0..100.
+ * 75% weight: both cards describing each other (soft, both directions averaged).
+ * 25% weight: overlap of the two people's own top artists/songs.
+ * Without taste lists on both sides, the card score alone counts.
+ */
+export function similarity(a: EntryHalves, ta: Taste, b: EntryHalves, tb: Taste): Similarity | null {
+  if (a.id === b.id || a.self.country === b.self.country) return null;
+  const ab = softFit(a.twin, b.self);
+  const ba = softFit(b.twin, a.self);
+  const card = (ab + ba) / 20; // 0..1
+  const sa = overlap(ta.artists, tb.artists);
+  const ss = overlap(ta.songs, tb.songs);
+  const hasTaste = (ta.artists.length || ta.songs.length) && (tb.artists.length || tb.songs.length);
+  const maxA = Math.min(ta.artists.length, tb.artists.length);
+  const maxS = Math.min(ta.songs.length, tb.songs.length);
+  const tasteScore = hasTaste ? (sa + ss) / Math.max(1, maxA + maxS) : 0;
+  const percent = Math.round(100 * (hasTaste ? 0.75 * card + 0.25 * tasteScore : card));
+  const both = (f: (c: Person, s: Person) => boolean) => f(a.twin, b.self) && f(b.twin, a.self);
+  return {
+    percent,
+    cardPercent: Math.round(card * 100),
+    sharedArtists: sa,
+    sharedSongs: ss,
+    fields: {
+      city: both((c, s) => c.city === s.city && c.country === s.country),
+      age: both((c, s) => Math.abs(c.age - s.age) <= 1),
+      sign: both((c, s) => c.sign === s.sign),
+      listenTime: both((c, s) => listenScore(c.listenTime, s.listenTime) >= 0.5),
+      joined: both((c, s) => joinScore(c, s) >= 2),
+    },
+  };
+}

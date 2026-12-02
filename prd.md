@@ -173,6 +173,23 @@ The pre-reveal shows **only the gift song** that the other person's card listed.
 - Limits: one active entry per verified email; 3 edits per day; Turnstile on submit.
 - Edits reset any pending candidate, which stops field-by-field probing.
 
+### 6.7 Close matches (added after testing with a real 2026 card)
+Real-world finding: the 2026 twin card shows **city, age, star sign, usual listening time and join month and year, but no gift song**. So:
+- The gift song is **optional**. When it's missing, the confirmation step asks "Their card points at you. Want to see the details?"
+- Users can add their **own Wrapped top 5 artists and top 5 songs** (optional, never shown to anyone).
+- When there's no exact two-way match, `/api/similar` lists up to 5 **close matches ≥ 60%**:
+  `percent = 75% × card fit (both directions, city and sign scored rather than gated) + 25% × shared top artists and songs`. Without taste lists, the score is the card fit alone.
+- Each close match shows only the percentage, which fields lined up (✓/✗) and the number of shared picks. It never shows the other person's values. "Ask to connect" creates a candidate. The other person must say yes before anything is revealed (same reveal and handle flow as §6.4). Suggestions are encrypted references that expire after 1 hour, so entry ids are never exposed.
+
+### 6.9 Fill from screenshots (OCR)
+- Users can pick their Audio Twin, "Your top artists" and "Your top songs" screenshots. **tesseract.js reads them in the browser**, so images are never uploaded. Every field stays editable, and manual entry still works.
+- The type of slide is detected from its text. Songs get a second OCR pass over only the text column (right of the album covers).
+- Tested on real 2026 slides: the twin card and top artists were 100% correct, and all 5 song titles came through (with Wrapped's own truncation, which matching tolerates by prefix).
+- Server-side engines such as RapidOCR were considered and rejected for the MVP: they don't run on Workers, and they would require uploading screenshots.
+
+### 6.8 World map (landing page)
+A map of **countries, not people**: one dot per country, sized by the number of cards (`/api/map`). A country appears only once it has **3 or more** cards, so no dot can single out a person. There are no cities and no live per-person pins.
+
 ---
 
 ## 7. Data model
@@ -198,6 +215,7 @@ Cloudflare **D1** (SQLite). All timestamps are UTC.
 | `s_listen_time` | TEXT | |
 | `s_join_year` / `s_join_month` | INT / INT (nullable) | |
 | `screenshot_key` | TEXT (nullable) | R2 object key. Never public. |
+| `top_artists` / `top_songs` | TEXT (JSON) | The poster's own top 5, normalized. Optional, never shown. |
 | `edits_today` | INT | Rate limit |
 | `created_at` / `updated_at` / `expires_at` | TEXT | `expires_at` defaults to the global sunset date |
 
