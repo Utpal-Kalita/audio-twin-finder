@@ -31,3 +31,4 @@ export const Pin = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M1
 export const Blob = (p: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 160 160" aria-hidden {...p}><path fill="currentColor" d="M80 4c21 0 30 20 47 29s33 18 29 43-24 28-30 48-25 34-46 32-27-22-45-34S2 99 4 77s18-26 30-41S59 4 80 4Z" /></svg>
 );
+export const Cross = (p: SVGProps<SVGSVGElement>) => <svg {...base(p)}><path d="M7 7l10 10M17 7 7 17" /></svg>;

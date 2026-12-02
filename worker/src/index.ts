@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
 import { decrypt, encrypt, newId, randomToken, sha256 } from './crypto';
-import { LISTEN_TIMES, SIGNS, bestCandidate, normalizeCity, type EntryHalves, type Person } from './match';
+import { LISTEN_TIMES, SIGNS, SIMILAR_MIN, bestCandidate, normalizeCity, normalizeItem, similarity, type EntryHalves, type Person, type Taste } from './match';
 
 export interface Env {
   DB: D1Database;
@@ -31,17 +31,22 @@ const personSchema = z.object({
   joinMonth: z.number().int().min(1).max(12).nullable(),
 });
 const twinSchema = personSchema.extend({
-  giftSong: z.string().trim().min(1).max(120),
-  giftArtist: z.string().trim().min(1).max(120),
+  // Optional: not every 2026 twin card shows a gift song.
+  giftSong: z.string().trim().max(120).default(''),
+  giftArtist: z.string().trim().max(120).default(''),
 });
+// The poster's OWN Wrapped top 5 (artists and songs). Optional; improves similar matches.
+const tasteList = z.array(z.string().trim().min(1).max(120)).max(5).default([]);
+const tasteSchema = z.object({ artists: tasteList, songs: tasteList }).default({ artists: [], songs: [] });
 const createSchema = z.object({
   twin: twinSchema,
   self: personSchema,
+  taste: tasteSchema,
   email: z.string().trim().email().max(200).optional().or(z.literal('').transform(() => undefined)),
   consents: z.object({ age16: z.literal(true), purpose: z.literal(true), reveal: z.literal(true) }),
   turnstileToken: z.string().optional(),
 });
-const editSchema = z.object({ twin: twinSchema, self: personSchema });
+const editSchema = z.object({ twin: twinSchema, self: personSchema, taste: tasteSchema });
 
 // Rejects things that look like phone numbers or street addresses (prd.md §9.5).
 const handleSchema = z
@@ -61,11 +66,12 @@ interface EntryRow {
   t_join_year: number; t_join_month: number | null; t_gift_song: string; t_gift_artist: string;
   s_city: string; s_country: string; s_age: number; s_sign: string; s_listen_time: string;
   s_join_year: number; s_join_month: number | null;
-  edits_day: string | null; edits_count: number; expires_at: string;
+  edits_day: string | null; edits_count: number; expires_at: string; top_artists: string; top_songs: string;
 }
 interface MatchRow {
   id: string; entry_a: string; entry_b: string; score_ab: number; score_ba: number; state: string;
   a_gift_ok: number | null; b_gift_ok: number | null; a_handle_enc: string | null; b_handle_enc: string | null;
+  kind: string; similarity: number | null; requested_by: string | null;
 }
 
 const DECLINED = 'DECLINED';
@@ -89,6 +95,14 @@ function personColumns(prefix: 't' | 's', p: z.infer<typeof personSchema>) {
     [`${prefix}_join_year`]: p.joinYear,
     [`${prefix}_join_month`]: p.joinMonth,
   };
+}
+
+function tasteColumns(t: { artists: string[]; songs: string[] }) {
+  const norm = (xs: string[]) => JSON.stringify([...new Set(xs.map(normalizeItem).filter(Boolean))]);
+  return { top_artists: norm(t.artists), top_songs: norm(t.songs) };
+}
+function rowTaste(r: EntryRow): Taste {
+  try { return { artists: JSON.parse(r.top_artists), songs: JSON.parse(r.top_songs) }; } catch { return { artists: [], songs: [] }; }
 }
 
 const pairHash = (a: string, b: string) => sha256([a, b].sort().join(':'));
@@ -253,7 +267,7 @@ app.post('/api/entries', async (c) => {
     id, access_hash: await sha256(access), email_hash: emailHash, email_enc: emailEnc,
     status: d.email ? 'pending_verify' : 'active',
     ...personColumns('t', d.twin), t_gift_song: d.twin.giftSong, t_gift_artist: d.twin.giftArtist,
-    ...personColumns('s', d.self),
+    ...personColumns('s', d.self), ...tasteColumns(d.taste),
     created_at: t, updated_at: t, expires_at: c.env.SUNSET_DATE,
   };
   const keys = Object.keys(cols);
@@ -328,10 +342,16 @@ app.get('/api/me', async (c) => {
       const myHandle = iAmA ? m.a_handle_enc : m.b_handle_enc;
       const theirHandle = iAmA ? m.b_handle_enc : m.a_handle_enc;
       const bothShared = myHandle && theirHandle && myHandle !== DECLINED && theirHandle !== DECLINED;
+      const sim = similarity(rowToHalves(e), rowTaste(e), rowToHalves(other), rowTaste(other));
       match = {
         state: m.state,
+        kind: m.kind,
+        percent: m.kind === 'exact' ? 100 : (m.similarity ?? sim?.percent ?? 0),
+        sharedArtists: sim?.sharedArtists ?? 0,
+        sharedSongs: sim?.sharedSongs ?? 0,
+        requestedByMe: m.requested_by === e.id,
         // Pre-reveal: only the gift song from THEIR card (a song from MY top tracks).
-        giftFromTheirCard: { song: other.t_gift_song, artist: other.t_gift_artist },
+        giftFromTheirCard: other.t_gift_song ? { song: other.t_gift_song, artist: other.t_gift_artist } : null,
         myGiftAnswer: myGift,
         waitingForThem: m.state === 'candidate' && myGift === 1 && theirGift == null,
         ...(m.state === 'confirmed' && {
@@ -349,6 +369,7 @@ app.get('/api/me', async (c) => {
     expiresAt: e.expires_at,
     twin: { ...personOut(e, 't'), giftSong: e.t_gift_song, giftArtist: e.t_gift_artist },
     self: personOut(e, 's'),
+    taste: rowTaste(e),
     match,
   });
 });
@@ -376,7 +397,7 @@ app.patch('/api/me', async (c) => {
 
   const cols: Record<string, unknown> = {
     ...personColumns('t', parsed.data.twin), t_gift_song: parsed.data.twin.giftSong, t_gift_artist: parsed.data.twin.giftArtist,
-    ...personColumns('s', parsed.data.self), edits_day: today, edits_count: count + 1, updated_at: now(),
+    ...personColumns('s', parsed.data.self), ...tasteColumns(parsed.data.taste), edits_day: today, edits_count: count + 1, updated_at: now(),
   };
   const keys = Object.keys(cols);
   await c.env.DB.prepare(`UPDATE entries SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...keys.map((k) => cols[k]), e.id).run();
@@ -481,6 +502,84 @@ app.post('/api/match/report', async (c) => {
   await c.env.DB.prepare('INSERT INTO reports (id, match_id, reason, note, created_at) VALUES (?, ?, ?, ?, ?)').bind(newId(), ctx.m.id, reason, note, now()).run();
   await closeMatch(c.env, ctx.m);
   return c.json({ ok: true });
+});
+
+// ---------- similar matches (prd.md §6.7) ----------
+// Only a percentage and which fields lined up are shown. Never the other person's details.
+// `ref` is an encrypted, short-lived pointer so entry ids are never exposed.
+
+async function similarFor(env: Env, me: EntryRow) {
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM entries WHERE status = 'active' AND id != ? AND s_country != ? ORDER BY updated_at DESC LIMIT 400",
+  ).bind(me.id, me.s_country).all<EntryRow>();
+  const mine = rowToHalves(me);
+  const myTaste = rowTaste(me);
+  const out: { other: EntryRow; sim: NonNullable<ReturnType<typeof similarity>> }[] = [];
+  for (const r of results) {
+    const sim = similarity(mine, myTaste, rowToHalves(r), rowTaste(r));
+    if (!sim || sim.percent < SIMILAR_MIN) continue;
+    if (await env.DB.prepare('SELECT 1 FROM closed_pairs WHERE pair_hash = ?').bind(await pairHash(me.id, r.id)).first()) continue;
+    out.push({ other: r, sim });
+  }
+  return out.sort((a, b) => b.sim.percent - a.sim.percent).slice(0, 5);
+}
+
+app.use('/api/similar', auth);
+app.use('/api/similar/*', auth);
+
+app.get('/api/similar', async (c) => {
+  const e = c.get('entry');
+  if (e.status !== 'active') return c.json({ items: [] });
+  const items = await similarFor(c.env, e);
+  return c.json({
+    items: await Promise.all(items.map(async ({ other, sim }) => ({
+      ref: await encrypt(JSON.stringify({ id: other.id, by: e.id, exp: Date.now() + 3_600_000 }), c.env.ENC_KEY),
+      percent: sim.percent,
+      fields: sim.fields,
+      sharedArtists: sim.sharedArtists,
+      sharedSongs: sim.sharedSongs,
+    }))),
+  });
+});
+
+app.post('/api/similar/request', async (c) => {
+  const e = c.get('entry');
+  if (e.status !== 'active') return c.json({ error: 'Close your current match first.' }, 409);
+  const { ref } = (await c.req.json().catch(() => ({}))) as { ref?: string };
+  let target: { id: string; by: string; exp: number };
+  try { target = JSON.parse(await decrypt(ref ?? '', c.env.ENC_KEY)); } catch { return c.json({ error: 'That suggestion has expired. Refresh the list.' }, 400); }
+  if (target.by !== e.id || target.exp < Date.now()) return c.json({ error: 'That suggestion has expired. Refresh the list.' }, 400);
+  const other = await c.env.DB.prepare("SELECT * FROM entries WHERE id = ? AND status = 'active'").bind(target.id).first<EntryRow>();
+  if (!other) return c.json({ error: 'They’re no longer available. Try another.' }, 409);
+  const sim = similarity(rowToHalves(e), rowTaste(e), rowToHalves(other), rowTaste(other));
+  if (!sim || sim.percent < SIMILAR_MIN) return c.json({ error: 'No longer a close match.' }, 409);
+  const id = await pairHash(e.id, other.id);
+  if (await c.env.DB.prepare('SELECT 1 FROM closed_pairs WHERE pair_hash = ?').bind(id).first()) return c.json({ error: 'Not available.' }, 409);
+  const t = now();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `INSERT INTO matches (id, entry_a, entry_b, score_ab, score_ba, state, kind, similarity, requested_by, a_gift_ok, created_at, updated_at)
+       SELECT ?, ?, ?, 0, 0, 'candidate', 'similar', ?, ?, 1, ?, ?
+       WHERE (SELECT COUNT(*) FROM entries WHERE id IN (?, ?) AND status = 'active') = 2
+       ON CONFLICT(id) DO NOTHING`,
+    ).bind(id, e.id, other.id, sim.percent, e.id, t, t, e.id, other.id),
+    c.env.DB.prepare(
+      `UPDATE entries SET status = 'matched', updated_at = ? WHERE id IN (?, ?) AND status = 'active'
+         AND EXISTS (SELECT 1 FROM matches WHERE id = ? AND state = 'candidate')`,
+    ).bind(t, e.id, other.id, id),
+  ]);
+  await notify(c.env, other.id, 'Someone might be your Audio Twin', `A ${sim.percent}% match asked to connect. Nothing is shared unless you say yes: ${c.env.WEB_ORIGIN}/me/`);
+  return c.json({ ok: true });
+});
+
+// ---------- world map: aggregate counts only ----------
+// Countries with fewer than MAP_MIN cards are hidden so nobody can be singled out.
+const MAP_MIN = 3;
+app.get('/api/map', async (c) => {
+  const { results } = await c.env.DB.prepare(
+    "SELECT s_country AS country, COUNT(*) AS n FROM entries WHERE status != 'pending_verify' GROUP BY s_country HAVING n >= ?",
+  ).bind(MAP_MIN).all<{ country: string; n: number }>();
+  return c.json({ countries: results, minPerCountry: MAP_MIN }, 200, { 'Cache-Control': 'public, max-age=300' });
 });
 
 app.notFound((c) => c.json({ error: 'Not found' }, 404));

@@ -2,9 +2,9 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import { Footer, TopBar } from '@/components/Chrome';
-import { Alert, ArrowRight, Check, Handshake, Info, Tilde, Trash } from '@/components/Icons';
+import { Alert, ArrowRight, Check, Cross, Handshake, Info, Tilde, Trash } from '@/components/Icons';
 import { TwinCard } from '@/components/TwinCard';
-import { api, getToken, setToken, type MeResponse, type PersonOut } from '@/lib/api';
+import { api, getToken, setToken, type MeResponse, type PersonOut, type SimilarItem } from '@/lib/api';
 import { MONTHS, cap, countryName, listenLabel } from '@/lib/constants';
 
 type Load = { kind: 'loading' } | { kind: 'signed-out' } | { kind: 'ready'; me: MeResponse } | { kind: 'deleted' };
@@ -118,6 +118,7 @@ function Ready({ me, fresh, link, act, onDeleted }: { me: MeResponse; fresh: boo
           <p>We&rsquo;re waiting for a card that points back at yours. {me.hasEmail ? 'We’ll email you the moment it does.' : 'Check back here; there’s no email on this card.'}</p>
         </div>
       )}
+      {me.status === 'active' && <SimilarList act={act} hasTaste={me.taste.artists.length + me.taste.songs.length > 0} />}
       {me.status === 'paused' && (
         <div className="status-hero paused">
           <h1>Paused.</h1>
@@ -149,9 +150,28 @@ function GiftQuestion({ m, act }: { m: NonNullable<MeResponse['match']>; act: (p
   if (m.waitingForThem) {
     return (
       <div className="status-hero waiting">
-        <h1>You said yes. Now it&rsquo;s their turn.</h1>
-        <p>We&rsquo;re waiting for your possible twin to answer the same question. Nothing about either of you is shown until they do.</p>
+        <h1>{m.kind === 'similar' ? `You asked a ${m.percent}% match to connect.` : 'You said yes. Now it\u2019s their turn.'}</h1>
+        <p>We&rsquo;re waiting for them to say yes. Nothing about either of you is shown until they do. You can cancel with &ldquo;Not my twin&rdquo; below.</p>
       </div>
+    );
+  }
+  const yesNo = (yes: string, no: string) => (
+    <div className="hero-actions" style={{ marginTop: 0 }}>
+      <button className="btn on-color" onClick={() => act('/api/match/gift', { answer: 'yes' })}><Check /> {yes}</button>
+      <button className="btn on-color" style={{ background: 'transparent', color: 'var(--on-bright)', boxShadow: 'inset 0 0 0 2px var(--on-bright)' }} onClick={() => act('/api/match/gift', { answer: 'no' })}>{no}</button>
+    </div>
+  );
+  const shared = m.sharedArtists + m.sharedSongs;
+  if (m.kind === 'similar' || !m.giftFromTheirCard) {
+    return (
+      <section className="status-hero found gift-q" aria-labelledby="gq">
+        <h1 id="gq">{m.kind === 'similar' ? <>A <span style={{ fontVariantNumeric: 'tabular-nums' }}>{m.percent}%</span> match wants to connect.</> : 'We may have found your twin.'}</h1>
+        <p>{m.kind === 'similar'
+          ? 'Their card isn\u2019t an exact fit for you, but it\u2019s close.'
+          : 'Their card points at you, and yours points at them.'}
+          {shared > 0 && <> You also share <b>{shared}</b> of your top artists and songs.</>} Say yes to see what lined up. Nothing is shown unless you both agree.</p>
+        {yesNo('Yes, show me', 'No thanks')}
+      </section>
     );
   }
   return (
@@ -163,10 +183,7 @@ function GiftQuestion({ m, act }: { m: NonNullable<MeResponse['match']>; act: (p
         <div><b>{m.giftFromTheirCard.song}</b><span>{m.giftFromTheirCard.artist}</span></div>
       </div>
       <p>Is it one of your top songs this year? If you&rsquo;re not sure, check your Wrapped top songs first.</p>
-      <div className="hero-actions" style={{ marginTop: 0 }}>
-        <button className="btn on-color" onClick={() => act('/api/match/gift', { answer: 'yes' })}><Check /> Yes, that&rsquo;s mine</button>
-        <button className="btn on-color" style={{ background: 'transparent', color: 'var(--on-bright)', boxShadow: 'inset 0 0 0 2px var(--on-bright)' }} onClick={() => act('/api/match/gift', { answer: 'no' })}>No, not my song</button>
-      </div>
+      {yesNo('Yes, that\u2019s mine', 'No, not my song')}
     </section>
   );
 }
@@ -178,25 +195,25 @@ function Confirmed({ me, act }: { me: MeResponse; act: (p: string, b?: unknown) 
   const them = m.them!;
   const card = me.twin;
   const [handle, setHandle] = useState('');
-  const rows: [string, string, string, 'exact' | 'soft'][] = [
-    ['City', `${cap(card.city)}, ${countryName(card.country)}`, `${cap(them.city)}, ${countryName(them.country)}`, 'exact'],
-    ['Age', String(card.age), String(them.age), card.age === them.age ? 'exact' : 'soft'],
-    ['Sign', cap(card.sign), cap(them.sign), 'exact'],
+  const rows: [string, string, string, 'exact' | 'soft' | 'miss'][] = [
+    ['City', `${cap(card.city)}, ${countryName(card.country)}`, `${cap(them.city)}, ${countryName(them.country)}`, card.city === them.city && card.country === them.country ? 'exact' : 'miss'],
+    ['Age', String(card.age), String(them.age), card.age === them.age ? 'exact' : Math.abs(card.age - them.age) <= 1 ? 'soft' : 'miss'],
+    ['Sign', cap(card.sign), cap(them.sign), card.sign === them.sign ? 'exact' : 'miss'],
     ['Listens', listenLabel(card.listenTime), listenLabel(them.listenTime), card.listenTime === them.listenTime ? 'exact' : 'soft'],
-    ['Joined', fmtJoin(card), fmtJoin(them), card.joinMonth === them.joinMonth ? 'exact' : 'soft'],
+    ['Joined', fmtJoin(card), fmtJoin(them), card.joinYear !== them.joinYear ? 'miss' : card.joinMonth === them.joinMonth ? 'exact' : 'soft'],
   ];
   return (
     <section className="reveal" aria-labelledby="found">
       <div className="status-hero found">
-        <h1 id="found">It&rsquo;s them. You found your Audio Twin.</h1>
-        <p>You both recognised your gift songs. Here&rsquo;s how your card lines up with what they told us.</p>
+        <h1 id="found">{m.kind === 'similar' ? `You connected with a ${m.percent}% match.` : 'It\u2019s them. You found your Audio Twin.'}</h1>
+        <p>You both said yes. Here&rsquo;s how your card lines up with what they told us{m.sharedArtists + m.sharedSongs > 0 ? `, and you share ${m.sharedArtists + m.sharedSongs} of your top artists and songs` : ''}.</p>
       </div>
       <div className="compare" role="table" aria-label="Your card compared with your twin">
         <div className="crow head" role="row"><span role="columnheader">Your card said</span><span role="columnheader" className="visually-hidden">Match</span><span role="columnheader" className="right">They said</span></div>
         {rows.map(([k, a, b, kind]) => (
           <div className="crow" role="row" key={k}>
             <span role="cell"><span className="k">{k}</span><span className="v">{a}</span></span>
-            <span role="cell" className={`tick ${kind === 'soft' ? 'soft' : ''}`} aria-label={kind === 'exact' ? 'matches' : 'close match'}>{kind === 'exact' ? <Check /> : <Tilde />}</span>
+            <span role="cell" className={`tick ${kind}`} aria-label={kind === 'exact' ? 'matches' : kind === 'soft' ? 'close match' : 'different'}>{kind === 'exact' ? <Check /> : kind === 'soft' ? <Tilde /> : <Cross />}</span>
             <span role="cell" className="right"><span className="k">{k}</span><span className="v">{b}</span></span>
           </div>
         ))}
@@ -267,5 +284,36 @@ function Manage({ me, act, onDeleted }: { me: MeResponse; act: (p: string, b?: u
       )}
       <p className="note" style={{ marginTop: 'var(--s-5)' }}>Your card is deleted automatically on {new Date(me.expiresAt).toLocaleDateString(undefined, { dateStyle: 'long' })}.</p>
     </>
+  );
+}
+
+const FIELD_LABELS: [keyof SimilarItem['fields'], string][] = [['city', 'City'], ['age', 'Age'], ['sign', 'Sign'], ['listenTime', 'Listening time'], ['joined', 'Join date']];
+
+function SimilarList({ act, hasTaste }: { act: (p: string, b?: unknown) => Promise<void>; hasTaste: boolean }) {
+  const [items, setItems] = useState<SimilarItem[] | null>(null);
+  useEffect(() => { api<{ items: SimilarItem[] }>('/api/similar').then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
+  if (items === null) return null;
+  return (
+    <section aria-labelledby="close" style={{ marginTop: 'var(--s-7)' }}>
+      <h2 id="close" style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)' }}>Close matches</h2>
+      <p className="note" style={{ marginTop: 8, maxWidth: '56ch' }}>No exact twin yet. These cards nearly point at yours. You only see the percentage and what lined up. Asking to connect reveals nothing unless they say yes too.</p>
+      {items.length === 0 ? (
+        <p className="callout" style={{ marginTop: 'var(--s-4)' }}><Info /><span>No close matches above 60% yet. {hasTaste ? 'We\u2019ll keep checking.' : 'Adding your top 5 artists and songs can help.'}</span></p>
+      ) : (
+        <div className="similar">
+          {items.map((it) => (
+            <article className="sim" key={it.ref} aria-label={`${it.percent}% match`}>
+              <p className="pct">{it.percent}%<small>match</small></p>
+              <ul>
+                {FIELD_LABELS.map(([k, l]) => <li key={k} className={it.fields[k] ? 'yes' : ''}>{it.fields[k] ? <Check /> : <Cross />}{l}</li>)}
+                {it.sharedArtists + it.sharedSongs > 0 && <li className="yes"><Check />{it.sharedArtists + it.sharedSongs} shared top {it.sharedArtists + it.sharedSongs === 1 ? 'pick' : 'picks'}</li>}
+              </ul>
+              <div className="meter" aria-hidden><span style={{ width: `${it.percent}%` }} /></div>
+              <button className="btn small" onClick={() => act('/api/similar/request', { ref: it.ref })}>Ask to connect <ArrowRight /></button>
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

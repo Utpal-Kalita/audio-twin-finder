@@ -268,6 +268,7 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .compare .v { font-weight: 800; }
 .compare .tick { color: var(--acid); justify-self: center; }
 .compare .tick.soft { color: var(--lilac); }
+.compare .tick.miss { color: var(--text-dim); }
 .compare .tick svg { width: 24px; height: 24px; }
 .compare .right { text-align: right; }
 
@@ -287,3 +288,37 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
   .pair .tcard:first-child, .pair .tcard:last-child { transform: none; }
 }
+
+/* ---------- top 5 lists ---------- */
+.taste { display: grid; gap: var(--s-4); padding-top: var(--s-5); border-top: 2px solid var(--ink-3); }
+.top5 { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: n; }
+.top5 li { display: grid; grid-template-columns: 22px 1fr; align-items: center; gap: 8px; counter-increment: n; }
+.top5 li::before { content: counter(n); font-weight: 900; color: var(--lilac); font-variant-numeric: tabular-nums; }
+.top5 .input { min-height: 46px; }
+
+/* ---------- similar matches ---------- */
+.similar { display: grid; gap: var(--s-3); margin-top: var(--s-4); }
+.sim { display: grid; grid-template-columns: auto 1fr; gap: var(--s-3) var(--s-5); align-items: center; background: var(--ink-2); border-radius: var(--r-lg); padding: var(--s-5); }
+.sim .pct { font-size: clamp(2.5rem, 9vw, 3.5rem); font-weight: 900; letter-spacing: -0.04em; line-height: 1; color: var(--acid); font-variant-numeric: tabular-nums; }
+.sim .pct small { font-size: 0.4em; letter-spacing: 0; color: var(--text-dim); font-weight: 700; display: block; margin-top: 4px; }
+.sim ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.sim li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: var(--r-pill); font-size: 0.85rem; font-weight: 700; background: var(--ink); color: var(--text-dim); }
+.sim li.yes { background: color-mix(in oklab, var(--lilac) 22%, var(--ink)); color: var(--text); }
+.sim li svg { width: 14px; height: 14px; }
+.sim .btn { grid-column: 1 / -1; justify-self: start; }
+.meter { grid-column: 1 / -1; height: 8px; border-radius: var(--r-pill); background: var(--ink); overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--acid); border-radius: inherit; transform-origin: left; animation: grow 900ms var(--ease-out) both; }
+@keyframes grow { from { transform: scaleX(0); } }
+
+/* ---------- world map ---------- */
+.map { position: relative; margin-top: var(--s-6); border-radius: var(--r-lg); background: var(--ink-2); overflow: hidden; }
+.map svg { width: 100%; height: auto; }
+.map .land { fill: var(--ink-3); stroke: var(--ink-2); stroke-width: 0.5; }
+.map .dot { fill: var(--tangerine); stroke: var(--ink); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: pop 700ms var(--ease-out) both; }
+.map .dot.mine { fill: var(--acid); }
+.map .ring { fill: none; stroke: var(--tangerine); stroke-width: 1.5; transform-box: fill-box; transform-origin: center; animation: ripple 2.4s var(--ease-out) infinite; opacity: 0; }
+@keyframes pop { from { transform: scale(0); } 60% { transform: scale(1.35); } to { transform: scale(1); } }
+@keyframes ripple { from { transform: scale(1); opacity: 0.8; } to { transform: scale(3); opacity: 0; } }
+.map-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); padding: var(--s-4) var(--s-5); font-size: 0.9rem; color: var(--text-dim); }
+.map-legend b { color: var(--text); font-variant-numeric: tabular-nums; }
+.map-tip { position: absolute; pointer-events: none; background: var(--text); color: var(--on-bright); font-weight: 800; font-size: 0.85rem; padding: 6px 10px; border-radius: var(--r-sm); transform: translate(-50%, calc(-100% - 12px)); white-space: nowrap; box-shadow: var(--shadow); }

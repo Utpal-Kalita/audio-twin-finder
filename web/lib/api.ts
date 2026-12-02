@@ -35,9 +35,15 @@ export interface MeResponse {
   expiresAt: string;
   twin: PersonOut & { giftSong: string; giftArtist: string };
   self: PersonOut;
+  taste: { artists: string[]; songs: string[] };
   match: null | {
     state: 'candidate' | 'confirmed';
-    giftFromTheirCard: { song: string; artist: string };
+    kind: 'exact' | 'similar';
+    percent: number;
+    sharedArtists: number;
+    sharedSongs: number;
+    requestedByMe: boolean;
+    giftFromTheirCard: { song: string; artist: string } | null;
     myGiftAnswer: number | null;
     waitingForThem: boolean;
     them?: PersonOut;
@@ -45,4 +51,12 @@ export interface MeResponse {
     theyDeclined?: boolean;
     theirHandle?: string | null;
   };
+}
+
+export interface SimilarItem {
+  ref: string;
+  percent: number;
+  fields: { city: boolean; age: boolean; sign: boolean; listenTime: boolean; joined: boolean };
+  sharedArtists: number;
+  sharedSongs: number;
 }
