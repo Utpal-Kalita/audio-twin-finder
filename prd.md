@@ -181,6 +181,11 @@ Real-world finding: the 2026 twin card shows **city, age, star sign, usual liste
   `compatibility = 75% × min(card fit A→B, card fit B→A) + 25% × shared top artists and songs`. Using the weaker direction stops a lopsided pair from hiding behind an average. This is a ranking score, not a probability, and the UI calls it a "compatibility score". Without taste lists, the score is the card fit alone.
 - Each close match shows only the percentage, which fields lined up (✓/✗) and the number of shared picks. It never shows the other person's values. "Ask to connect" creates a candidate. The other person must say yes before anything is revealed (same reveal and handle flow as §6.4). Suggestions are encrypted references that expire after 1 hour, so entry ids are never exposed.
 
+### 6.10 Right after posting, and staying informed
+- After posting, the status page leads with the result: **"We found N close matches"** (list below) or **"You're in. No match yet."**, with "we'll email you when an exact twin or someone with similar music taste posts" (or "check back here" without an email).
+- When a card goes live (or is edited or resumed), everyone it is a close match for gets an email: "Someone 63% compatible just posted…". Each pair is emailed about only once, and each person gets at most one close-match email per day. Exact matches email as before.
+- This runs when a card is posted, not in the nightly sweep, which keeps it within the free plan's limits on computing time.
+
 ### 6.9 Fill from screenshots (OCR)
 - Users can pick their Audio Twin, "Your top artists" and "Your top songs" screenshots. **tesseract.js reads them in the browser**, so images are never uploaded. Every field stays editable, and manual entry still works.
 - The type of slide is detected from its text. Songs get a second OCR pass over only the text column (right of the album covers).

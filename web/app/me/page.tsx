@@ -108,17 +108,10 @@ function Ready({ me, fresh, link, act, onDeleted }: { me: MeResponse; fresh: boo
       {me.status === 'pending_verify' && (
         <div className="status-hero waiting">
           <h1>Check your inbox.</h1>
-          <p>We sent a link to activate your card. It works for 15 minutes. Your card starts listening for your twin once you click it.</p>
+          <p>We sent a link to activate your card. It works for 15 minutes. Once you tap it, we&rsquo;ll show any close matches straight away, and email you when an exact twin or someone with similar taste turns up.</p>
         </div>
       )}
-      {me.status === 'active' && (
-        <div className="status-hero listening">
-          <div className="eq" aria-hidden><i /><i /><i /><i /></div>
-          <h1>{fresh ? 'Your card is live.' : 'Still listening.'}</h1>
-          <p>We&rsquo;re waiting for a card that points back at yours. {me.hasEmail ? 'We’ll email you the moment it does.' : 'Check back here; there’s no email on this card.'}</p>
-        </div>
-      )}
-      {me.status === 'active' && <SimilarList act={act} hasTaste={me.taste.artists.length + me.taste.songs.length > 0} />}
+      {me.status === 'active' && <ActiveResult me={me} fresh={fresh} act={act} />}
       {me.status === 'paused' && (
         <div className="status-hero paused">
           <h1>Paused.</h1>
@@ -289,17 +282,35 @@ function Manage({ me, act, onDeleted }: { me: MeResponse; act: (p: string, b?: u
 
 const FIELD_LABELS: [keyof SimilarItem['fields'], string][] = [['city', 'City'], ['age', 'Age'], ['sign', 'Sign'], ['listenTime', 'Listening time'], ['joined', 'Join date']];
 
-function SimilarList({ act, hasTaste }: { act: (p: string, b?: unknown) => Promise<void>; hasTaste: boolean }) {
+function ActiveResult({ me, fresh, act }: { me: MeResponse; fresh: boolean; act: (p: string, b?: unknown) => Promise<void> }) {
   const [items, setItems] = useState<SimilarItem[] | null>(null);
   useEffect(() => { api<{ items: SimilarItem[] }>('/api/similar').then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
-  if (items === null) return null;
+  const hasTaste = me.taste.artists.length + me.taste.songs.length > 0;
+  const tell = me.hasEmail
+    ? 'We\u2019ll email you the moment an exact twin or someone with similar music taste posts.'
+    : 'There\u2019s no email on this card, so check back here every few days.';
+
+  if (items === null) {
+    return <div className="status-hero listening"><div className="eq" aria-hidden><i /><i /><i /><i /></div><h1>Checking every card…</h1></div>;
+  }
+  if (items.length === 0) {
+    return (
+      <div className="status-hero listening">
+        <div className="eq" aria-hidden><i /><i /><i /><i /></div>
+        <h1>{fresh ? 'You\u2019re in. No match yet.' : 'No match yet.'}</h1>
+        <p>Your card is live and listening. {tell}</p>
+        {!hasTaste && <p style={{ fontSize: '1rem' }}>Tip: your top 5 artists and songs help us spot close matches.</p>}
+      </div>
+    );
+  }
   return (
-    <section aria-labelledby="close" style={{ marginTop: 'var(--s-7)' }}>
-      <h2 id="close" style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)' }}>Close matches</h2>
-      <p className="note" style={{ marginTop: 8, maxWidth: '56ch' }}>No exact twin yet. These cards nearly point at yours. The compatibility score ranks how well both cards describe each other (counting the weaker side) plus shared taste. It&rsquo;s a guide, not a probability. Asking to connect reveals nothing unless they say yes too.</p>
-      {items.length === 0 ? (
-        <p className="callout" style={{ marginTop: 'var(--s-4)' }}><Info /><span>No close matches above 60% yet. {hasTaste ? 'We\u2019ll keep checking.' : 'Adding your top 5 artists and songs can help.'}</span></p>
-      ) : (
+    <>
+      <div className="status-hero found">
+        <h1>{items.length === 1 ? 'We found a close match.' : `We found ${items.length} close matches.`}</h1>
+        <p>No exact twin yet, but {items.length === 1 ? 'this card nearly points' : 'these cards nearly point'} at yours. {me.hasEmail ? 'We\u2019ll still email you if your exact twin or someone with similar taste posts.' : 'Check back here for your exact twin.'}</p>
+      </div>
+      <section aria-label="Close matches">
+        <p className="note" style={{ marginTop: 'var(--s-5)', maxWidth: '56ch' }}>The compatibility score ranks how well both cards describe each other (counting the weaker side) plus shared taste. It&rsquo;s a guide, not a probability. You only see the score and what lined up, and asking to connect reveals nothing unless they say yes too.</p>
         <div className="similar">
           {items.map((it) => (
             <article className="sim" key={it.ref} aria-label={`${it.percent}% compatibility`}>
@@ -314,7 +325,7 @@ function SimilarList({ act, hasTaste }: { act: (p: string, b?: unknown) => Promi
             </article>
           ))}
         </div>
-      )}
-    </section>
+      </section>
+    </>
   );
 }

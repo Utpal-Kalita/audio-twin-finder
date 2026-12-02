@@ -66,7 +66,7 @@ interface EntryRow {
   t_join_year: number; t_join_month: number | null; t_gift_song: string; t_gift_artist: string;
   s_city: string; s_country: string; s_age: number; s_sign: string; s_listen_time: string;
   s_join_year: number; s_join_month: number | null;
-  edits_day: string | null; edits_count: number; expires_at: string; top_artists: string; top_songs: string;
+  edits_day: string | null; edits_count: number; expires_at: string; top_artists: string; top_songs: string; similar_notified: string; similar_notified_at: string | null;
 }
 interface MatchRow {
   id: string; entry_a: string; entry_b: string; score_ab: number; score_ba: number; state: string;
@@ -275,7 +275,7 @@ app.post('/api/entries', async (c) => {
   await bumpStat(c.env.DB, 'posts');
 
   if (d.email) await issueMagicLink(c.env, id, d.email, 'verify');
-  else await matchAndNotify(c.env, id);
+  else await matchAndNotify(c.env, id, { similar: true });
   return c.json({ token: access, status: cols.status }, 201);
 });
 
@@ -292,7 +292,7 @@ app.post('/api/auth/magic', async (c) => {
     c.env.DB.prepare('UPDATE magic_tokens SET used_at = ? WHERE token_hash = ?').bind(t, h),
     c.env.DB.prepare("UPDATE entries SET access_hash = ?, status = CASE WHEN status = 'pending_verify' THEN 'active' ELSE status END, updated_at = ? WHERE id = ?").bind(await sha256(access), t, row.entry_id),
   ]);
-  await matchAndNotify(c.env, row.entry_id);
+  await matchAndNotify(c.env, row.entry_id, { similar: true });
   return c.json({ token: access });
 });
 
@@ -307,9 +307,33 @@ app.post('/api/auth/link', async (c) => {
   return c.json({ message: 'If there is a card for that email, a link is on its way.' });
 });
 
-async function matchAndNotify(env: Env, entryId: string) {
+async function matchAndNotify(env: Env, entryId: string, opts: { similar?: boolean } = {}) {
   const id = await runMatching(env.DB, entryId);
   if (id) await notifyCandidate(env, id);
+  else if (opts.similar) await notifyNewSimilar(env, entryId);
+}
+
+/**
+ * A card just went live (or changed). Everyone it is a close match for hears about it by email:
+ * once per pair, and at most one such email per person per day. The new poster sees the list on screen.
+ */
+async function notifyNewSimilar(env: Env, entryId: string) {
+  const me = await env.DB.prepare("SELECT * FROM entries WHERE id = ? AND status = 'active'").bind(entryId).first<EntryRow>();
+  if (!me) return;
+  const dayAgo = new Date(Date.now() - 20 * 3_600_000).toISOString();
+  for (const { other, sim } of await similarFor(env, me)) {
+    if (!other.email_enc || (other.similar_notified_at && other.similar_notified_at > dayAgo)) continue;
+    const pair = await pairHash(me.id, other.id);
+    let seen: string[] = [];
+    try { seen = JSON.parse(other.similar_notified); } catch { /* reset */ }
+    if (seen.includes(pair)) continue;
+    await env.DB.prepare('UPDATE entries SET similar_notified = ?, similar_notified_at = ? WHERE id = ?')
+      .bind(JSON.stringify([...seen, pair].slice(-50)), now(), other.id).run();
+    const taste = sim.sharedArtists + sim.sharedSongs;
+    await notify(env, other.id, 'New close match for your Audio Twin card',
+      `Someone ${sim.percent}% compatible just posted their card${taste ? `, and you share ${taste} of your top artists and songs` : ''}. ` +
+      `See what lined up and choose whether to connect (nothing is shared unless you both say yes): ${env.WEB_ORIGIN}/me/`);
+  }
 }
 
 async function notifyCandidate(env: Env, matchId: string) {
@@ -401,7 +425,7 @@ app.patch('/api/me', async (c) => {
   };
   const keys = Object.keys(cols);
   await c.env.DB.prepare(`UPDATE entries SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).bind(...keys.map((k) => cols[k]), e.id).run();
-  await matchAndNotify(c.env, e.id);
+  await matchAndNotify(c.env, e.id, { similar: true });
   return c.json({ ok: true });
 });
 
@@ -412,7 +436,7 @@ app.post('/api/me/pause', async (c) => {
     await c.env.DB.prepare("UPDATE entries SET status = 'paused', updated_at = ? WHERE id = ?").bind(now(), e.id).run();
   } else if (!paused && e.status === 'paused') {
     await c.env.DB.prepare("UPDATE entries SET status = 'active', updated_at = ? WHERE id = ?").bind(now(), e.id).run();
-    await matchAndNotify(c.env, e.id);
+    await matchAndNotify(c.env, e.id, { similar: true });
   } else if (paused && e.status === 'matched') {
     return c.json({ error: 'Close your current match first ("Not my twin"), then pause.' }, 409);
   }
