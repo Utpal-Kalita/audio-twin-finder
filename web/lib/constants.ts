@@ -5,12 +5,14 @@ export const SIGNS = [
 ] as const;
 export type Sign = (typeof SIGNS)[number];
 
-// TODO before launch: confirm the exact labels on the 2026 twin card.
+// Only "Afternoon" is confirmed on real twin cards. "Something else" is the safe fallback for any other label.
+export const EMAIL_ENABLED = process.env.NEXT_PUBLIC_EMAIL_ENABLED === 'true';
 export const LISTEN_TIMES = [
   { id: 'morning', label: 'Morning' },
   { id: 'afternoon', label: 'Afternoon' },
   { id: 'evening', label: 'Evening' },
   { id: 'late_night', label: 'Late night' },
+  { id: 'other', label: 'Something else' },
 ] as const;
 export type ListenTime = (typeof LISTEN_TIMES)[number]['id'];
 

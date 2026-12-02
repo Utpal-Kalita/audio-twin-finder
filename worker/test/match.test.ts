@@ -50,4 +50,9 @@ describe('bestCandidate', () => {
     const B2: EntryHalves = { id: 'b2', self: { ...bruno, age: 26 }, twin: alice };
     expect(bestCandidate(A, [B2, B])?.other.id).toBe('b');
   });
+
+  it('an "other" listening time is neutral and never blocks a match', () => {
+    expect(fits(p({ listenTime: 'other' }), p({ listenTime: 'afternoon' }))).toBe(9.5);
+    expect(fits(p({ listenTime: 'afternoon' }), p({ listenTime: 'other' }))).toBe(9.5);
+  });
 });

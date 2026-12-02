@@ -62,7 +62,7 @@ export default function Home() {
             <h2 id="promise">Found only if you both want to be.</h2>
             <ul>
               <li><EyeOff /><span><b>Nothing is public.</b> No profiles, no list, no search. You only ever hear about your own match.</span></li>
-              <li><Lock /><span><b>No real names.</b> Just what&rsquo;s already on the card. Email is optional.</span></li>
+              <li><Lock /><span><b>No real names.</b> Just what&rsquo;s already on the card. No email needed.</span></li>
               <li><Check /><span><b>Two yeses, every step.</b> The reveal and the handle swap each need both of you.</span></li>
               <li><Trash /><span><b>Delete in one tap.</b> Your card and everything linked to it is gone immediately.</span></li>
               <li><Hourglass /><span><b>Everything expires.</b> All cards are wiped 90 days after launch.</span></li>

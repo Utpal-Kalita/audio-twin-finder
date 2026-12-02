@@ -5,7 +5,7 @@ import { Footer, TopBar } from '@/components/Chrome';
 import { Alert, ArrowRight, Check, Handshake, Info, Tilde, Trash } from '@/components/Icons';
 import { TwinCard } from '@/components/TwinCard';
 import { api, getToken, setToken, type MeResponse, type PersonOut } from '@/lib/api';
-import { MONTHS, cap, countryName, listenLabel } from '@/lib/constants';
+import { EMAIL_ENABLED, MONTHS, cap, countryName, listenLabel } from '@/lib/constants';
 
 type Load = { kind: 'loading' } | { kind: 'signed-out' } | { kind: 'ready'; me: MeResponse } | { kind: 'deleted' };
 
@@ -83,8 +83,8 @@ function SignedOut() {
   return (
     <>
       <h1>Find your card again</h1>
-      <p className="sub">Open the private link you bookmarked, or enter the email you posted with and we&rsquo;ll send a new link.</p>
-      <form className="panel" onSubmit={async (e) => {
+      <p className="sub">Open the private link you bookmarked{EMAIL_ENABLED ? ', or enter the email you posted with and we’ll send a new link.' : '.'}</p>
+      {EMAIL_ENABLED && <form className="panel" onSubmit={async (e) => {
         e.preventDefault();
         try { const r = await api<{ message: string }>('/api/auth/link', { method: 'POST', body: { email }, token: null }); setMsg(r.message); }
         catch (er) { setMsg((er as Error).message); }
@@ -95,8 +95,8 @@ function SignedOut() {
         </div>
         <div><button className="btn" type="submit">Send me a link</button></div>
         {msg && <p className="note" role="status">{msg}</p>}
-      </form>
-      <p className="note" style={{ marginTop: 'var(--s-5)' }}>Didn&rsquo;t give an email and lost your link? You can <Link href="/post/">post a new card</Link>. The old one expires with everything else.</p>
+      </form>}
+      <p className="note" style={{ marginTop: 'var(--s-5)' }}>Lost your link? You can <Link href="/post/">post a new card</Link>. The old one expires with everything else.</p>
     </>
   );
 }

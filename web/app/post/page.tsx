@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { TopBar } from '@/components/Chrome';
 import { Alert, ArrowLeft, ArrowRight, Info, Lock } from '@/components/Icons';
 import { api, setToken } from '@/lib/api';
-import { LISTEN_TIMES, MONTHS, SIGNS, countries } from '@/lib/constants';
+import { EMAIL_ENABLED, LISTEN_TIMES, MONTHS, SIGNS, countries } from '@/lib/constants';
 
 interface PersonForm { city: string; country: string; age: string; sign: string; listenTime: string; joinYear: string; joinMonth: string }
 const emptyPerson: PersonForm = { city: '', country: '', age: '', sign: '', listenTime: '', joinYear: '', joinMonth: '' };
@@ -202,11 +202,15 @@ export default function PostPage() {
               <label className="check"><input type="checkbox" checked={consent.age16} onChange={(e) => setConsent({ ...consent, age16: e.target.checked })} /><span>I&rsquo;m 16 or older.</span></label>
               <label className="check"><input type="checkbox" checked={consent.purpose} onChange={(e) => setConsent({ ...consent, purpose: e.target.checked })} /><span>My details are used only to find my twin, and I can delete them at any time.</span></label>
               <label className="check"><input type="checkbox" checked={consent.reveal} onChange={(e) => setConsent({ ...consent, reveal: e.target.checked })} /><span>If we match and we both confirm, my twin will see the details about me that matched (city, age, sign, listening time, join date).</span></label>
+              {EMAIL_ENABLED ? (
               <div className="field">
                 <label htmlFor="em">Email <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></label>
                 <input id="em" type="email" className="input" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
                 <span className="hint">We&rsquo;ll email you when there&rsquo;s a match, and send you a link to get back in. We never show it to anyone. Without it, bookmark the private link you get next.</span>
               </div>
+              ) : (
+                <p className="note">No email needed. After you post, you get a private link: bookmark it, it is the only way back to your card.</p>
+              )}
               <Turnstile onToken={setTurnstile} />
               <p className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Lock width={18} height={18} /> Read the short <Link href="/privacy/">privacy notice</Link>.</p>
             </div>

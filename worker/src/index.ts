@@ -234,6 +234,8 @@ app.post('/api/entries', async (c) => {
   const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Some details look wrong.', issues: parsed.error.issues }, 400);
   const d = parsed.data;
+  // No email sender configured: never collect an address that could not be used (the card would stay pending forever).
+  if (!c.env.RESEND_API_KEY || !c.env.EMAIL_FROM) d.email = undefined;
   if (!(await verifyTurnstile(c.env, d.turnstileToken, c.req.header('cf-connecting-ip')))) return c.json({ error: 'Bot check failed. Please try again.' }, 400);
   if (d.twin.country === d.self.country) return c.json({ error: 'Audio Twins live in different countries. Please check the countries.' }, 400);
 
