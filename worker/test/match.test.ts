@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import { bestCandidate, fits, normalizeCity, scorePair, type EntryHalves, type Person } from '../src/match';
+
+const p = (o: Partial<Person> = {}): Person => ({
+  city: 'lisbon', country: 'PT', age: 27, sign: 'leo', listenTime: 'evening', joinYear: 2015, joinMonth: 4, ...o,
+});
+const alice: Person = p();
+const bruno: Person = p({ city: 'sao paulo', country: 'BR', age: 25, sign: 'pisces', listenTime: 'late_night', joinYear: 2013, joinMonth: 9 });
+const A: EntryHalves = { id: 'a', self: alice, twin: bruno };
+const B: EntryHalves = { id: 'b', self: bruno, twin: alice };
+
+describe('normalizeCity', () => {
+  it('strips accents, case and punctuation', () => expect(normalizeCity('  São-Paulo ')).toBe('sao paulo'));
+});
+
+describe('fits', () => {
+  it('perfect card scores 10', () => expect(fits(alice, alice)).toBe(10));
+  it('city or sign mismatch is a hard fail', () => {
+    expect(fits(alice, p({ city: 'porto' }))).toBeNull();
+    expect(fits(alice, p({ sign: 'virgo' }))).toBeNull();
+  });
+  it('soft fields lose points', () => {
+    expect(fits(alice, p({ age: 28 }))).toBe(9);
+    expect(fits(alice, p({ listenTime: 'late_night' }))).toBe(9.5);
+    expect(fits(alice, p({ joinMonth: null }))).toBe(9);
+    expect(fits(alice, p({ joinMonth: 5 }))).toBe(7);
+  });
+  it('listen time adjacency wraps late night to morning', () =>
+    expect(fits(p({ listenTime: 'late_night' }), p({ listenTime: 'morning' }))).toBe(9.5));
+});
+
+describe('scorePair', () => {
+  it('matches when both cards describe each other', () => expect(scorePair(A, B)?.total).toBe(20));
+  it('one-way fit is never a match', () => {
+    const C: EntryHalves = { id: 'c', self: bruno, twin: p({ city: 'madrid', country: 'ES' }) };
+    expect(scorePair(A, C)).toBeNull();
+  });
+  it('same country is never a match', () => {
+    const X: EntryHalves = { id: 'x', self: p({ country: 'PT', city: 'sao paulo', sign: 'pisces' }), twin: alice };
+    expect(scorePair({ ...A, twin: X.self }, X)).toBeNull();
+  });
+  it('below threshold in one direction fails', () => {
+    const B2: EntryHalves = { id: 'b2', self: { ...bruno, age: 30, joinMonth: 1 }, twin: alice };
+    expect(scorePair(A, B2)).toBeNull();
+  });
+});
+
+describe('bestCandidate', () => {
+  it('picks the highest scoring entry', () => {
+    const B2: EntryHalves = { id: 'b2', self: { ...bruno, age: 26 }, twin: alice };
+    expect(bestCandidate(A, [B2, B])?.other.id).toBe('b');
+  });
+});

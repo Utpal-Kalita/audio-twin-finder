@@ -1,0 +1,227 @@
+'use client';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { TopBar } from '@/components/Chrome';
+import { Alert, ArrowLeft, ArrowRight, Info, Lock } from '@/components/Icons';
+import { api, setToken } from '@/lib/api';
+import { LISTEN_TIMES, MONTHS, SIGNS, countries } from '@/lib/constants';
+
+interface PersonForm { city: string; country: string; age: string; sign: string; listenTime: string; joinYear: string; joinMonth: string }
+const emptyPerson: PersonForm = { city: '', country: '', age: '', sign: '', listenTime: '', joinYear: '', joinMonth: '' };
+
+const thisYear = new Date().getFullYear();
+const YEARS = Array.from({ length: thisYear - 2006 + 1 }, (_, i) => thisYear - i);
+
+function validPerson(p: PersonForm): string | null {
+  if (!p.city.trim()) return 'Add the city.';
+  if (!p.country) return 'Pick the country.';
+  const age = Number(p.age);
+  if (!Number.isInteger(age) || age < 16 || age > 100) return 'Age must be a whole number from 16 to 100. Audio Twin Finder is for people 16 and over.';
+  if (!p.sign) return 'Pick a star sign.';
+  if (!p.listenTime) return 'Pick a listening time.';
+  if (!p.joinYear) return 'Pick the year they joined Spotify.';
+  return null;
+}
+
+function toApi(p: PersonForm) {
+  return {
+    city: p.city.trim(), country: p.country, age: Number(p.age), sign: p.sign, listenTime: p.listenTime,
+    joinYear: Number(p.joinYear), joinMonth: p.joinMonth ? Number(p.joinMonth) : null,
+  };
+}
+
+function PersonFields({ value, onChange, whose }: { value: PersonForm; onChange: (v: PersonForm) => void; whose: 'twin' | 'self' }) {
+  const id = useId();
+  const list = useMemo(() => countries(), []);
+  const set = (k: keyof PersonForm) => (e: { target: { value: string } }) => onChange({ ...value, [k]: e.target.value });
+  const they = whose === 'twin';
+  return (
+    <>
+      <div className="grid2">
+        <div className="field">
+          <label htmlFor={`${id}-city`}>{they ? 'Their city' : 'Your city'}</label>
+          <input id={`${id}-city`} className="input" autoComplete="off" placeholder="e.g. São Paulo" value={value.city} onChange={set('city')} maxLength={80} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-country`}>{they ? 'Their country' : 'Your country'}</label>
+          <select id={`${id}-country`} className="input" value={value.country} onChange={set('country')}>
+            <option value="">Choose…</option>
+            {list.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </div>
+      </div>
+      <div className="grid2">
+        <div className="field">
+          <label htmlFor={`${id}-age`}>{they ? 'Their age' : 'Your age'}</label>
+          <input id={`${id}-age`} className="input" inputMode="numeric" pattern="[0-9]*" placeholder="e.g. 24" value={value.age} onChange={set('age')} maxLength={3} />
+        </div>
+        <div className="field">
+          <span className="label" id={`${id}-join`}>{they ? 'Joined Spotify' : 'You joined Spotify'}</span>
+          <div className="row">
+            <select aria-labelledby={`${id}-join`} aria-label="Month" className="input" value={value.joinMonth} onChange={set('joinMonth')}>
+              <option value="">Month</option>
+              {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+            </select>
+            <select aria-label="Year" className="input" value={value.joinYear} onChange={set('joinYear')}>
+              <option value="">Year</option>
+              {YEARS.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+          {!they && <span className="hint">Month is optional. Not sure? The year is enough. Your account page on Spotify shows it.</span>}
+        </div>
+      </div>
+      <fieldset className="field">
+        <legend>Star sign</legend>
+        <div className="chips">
+          {SIGNS.map((s) => (
+            <label className="chip" key={s}><input type="radio" name={`${id}-sign`} value={s} checked={value.sign === s} onChange={set('sign')} /><span>{s}</span></label>
+          ))}
+        </div>
+      </fieldset>
+      <fieldset className="field">
+        <legend>{they ? 'Usual listening time' : 'When you usually listen'}</legend>
+        <div className="chips">
+          {LISTEN_TIMES.map((l) => (
+            <label className="chip" key={l.id}><input type="radio" name={`${id}-listen`} value={l.id} checked={value.listenTime === l.id} onChange={set('listenTime')} /><span>{l.label}</span></label>
+          ))}
+        </div>
+      </fieldset>
+    </>
+  );
+}
+
+declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: { sitekey: string; callback: (t: string) => void; theme?: string }) => void } } }
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
+function Turnstile({ onToken }: { onToken: (t: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!SITE_KEY || !ref.current) return;
+    const el = ref.current;
+    const render = () => window.turnstile?.render(el, { sitekey: SITE_KEY, callback: onToken, theme: 'dark' });
+    if (window.turnstile) { render(); return; }
+    const s = document.createElement('script');
+    s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js';
+    s.async = true;
+    s.onload = render;
+    document.head.appendChild(s);
+  }, [onToken]);
+  return SITE_KEY ? <div ref={ref} /> : null;
+}
+
+export default function PostPage() {
+  const router = useRouter();
+  const [step, setStep] = useState(0);
+  const [twin, setTwin] = useState<PersonForm>(emptyPerson);
+  const [gift, setGift] = useState({ song: '', artist: '' });
+  const [self, setSelf] = useState<PersonForm>(emptyPerson);
+  const [email, setEmail] = useState('');
+  const [consent, setConsent] = useState({ age16: false, purpose: false, reveal: false });
+  const [turnstile, setTurnstile] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const top = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => { top.current?.focus(); }, [step]);
+
+  function next() {
+    setError(null);
+    if (step === 0) {
+      const e = validPerson(twin) ?? (!gift.song.trim() || !gift.artist.trim() ? 'Add the gift song and artist from the card.' : null);
+      if (e) return setError(e);
+    }
+    if (step === 1) {
+      const e = validPerson(self) ?? (self.country && self.country === twin.country ? 'Audio Twins live in different countries. Check your country and theirs.' : null);
+      if (e) return setError(e);
+    }
+    setStep((s) => s + 1);
+    window.scrollTo({ top: 0 });
+  }
+
+  async function submit() {
+    setError(null);
+    if (!consent.age16 || !consent.purpose || !consent.reveal) return setError('Please tick all three boxes to post your card.');
+    if (SITE_KEY && !turnstile) return setError('Please complete the quick bot check.');
+    setBusy(true);
+    try {
+      const r = await api<{ token: string; status: string }>('/api/entries', {
+        method: 'POST', token: null,
+        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
+      });
+      setToken(r.token);
+      router.push(`/me/?new=1#t=${r.token}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  const titles = ['What does your twin card say?', 'Now, about you.', 'Last step: your say-so.'];
+  const subs = [
+    'Copy it from the Audio Twin card in your Wrapped. This is what Spotify told you about your twin.',
+    'Your twin’s card shows these same details about you. We use them so their card can find yours.',
+    'Nothing is shown to anyone until you both agree. You can delete your card at any time.',
+  ];
+
+  return (
+    <>
+      <TopBar />
+      <main className="wrap flow">
+        <div className="progress" aria-hidden>{[0, 1, 2].map((i) => <span key={i} className={i <= step ? 'on' : ''} />)}</div>
+        <p className="note">Step {step + 1} of 3</p>
+        <h1 ref={top} tabIndex={-1} style={{ outline: 'none', marginTop: 8 }}>{titles[step]}</h1>
+        <p className="sub">{subs[step]}</p>
+
+        <form onSubmit={(e) => { e.preventDefault(); step < 2 ? next() : submit(); }} noValidate>
+          {step === 0 && (
+            <div className="panel tangerine">
+              <PersonFields value={twin} onChange={setTwin} whose="twin" />
+              <div className="grid2">
+                <div className="field">
+                  <label htmlFor="gs">Gift song</label>
+                  <input id="gs" className="input" placeholder="Song title" value={gift.song} onChange={(e) => setGift({ ...gift, song: e.target.value })} maxLength={120} />
+                </div>
+                <div className="field">
+                  <label htmlFor="ga">Artist</label>
+                  <input id="ga" className="input" placeholder="Artist" value={gift.artist} onChange={(e) => setGift({ ...gift, artist: e.target.value })} maxLength={120} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {step === 1 && (
+            <div className="panel lilac">
+              <PersonFields value={self} onChange={setSelf} whose="self" />
+              <div className="callout"><Info /><span><b>Why we ask.</b> We only call it a match when your card describes them <i>and</i> their card describes you. That&rsquo;s how we keep strangers from being paired by mistake.</span></div>
+            </div>
+          )}
+
+          {step === 2 && (
+            <div className="panel">
+              <label className="check"><input type="checkbox" checked={consent.age16} onChange={(e) => setConsent({ ...consent, age16: e.target.checked })} /><span>I&rsquo;m 16 or older.</span></label>
+              <label className="check"><input type="checkbox" checked={consent.purpose} onChange={(e) => setConsent({ ...consent, purpose: e.target.checked })} /><span>My details are used only to find my twin, and I can delete them at any time.</span></label>
+              <label className="check"><input type="checkbox" checked={consent.reveal} onChange={(e) => setConsent({ ...consent, reveal: e.target.checked })} /><span>If we match and we both confirm, my twin will see the details about me that matched (city, age, sign, listening time, join date).</span></label>
+              <div className="field">
+                <label htmlFor="em">Email <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></label>
+                <input id="em" type="email" className="input" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                <span className="hint">We&rsquo;ll email you when there&rsquo;s a match, and send you a link to get back in. We never show it to anyone. Without it, bookmark the private link you get next.</span>
+              </div>
+              <Turnstile onToken={setTurnstile} />
+              <p className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Lock width={18} height={18} /> Read the short <Link href="/privacy/">privacy notice</Link>.</p>
+            </div>
+          )}
+
+          {error && <p className="error" role="alert" style={{ marginTop: 'var(--s-5)' }}><Alert />{error}</p>}
+
+          <div className="actions">
+            {step > 0 ? <button type="button" className="btn ghost" onClick={() => { setError(null); setStep(step - 1); }}><ArrowLeft /> Back</button> : <span />}
+            <button type="submit" className="btn" disabled={busy}>
+              {step < 2 ? <>Next <ArrowRight /></> : busy ? 'Posting…' : <>Post my card <ArrowRight /></>}
+            </button>
+          </div>
+        </form>
+      </main>
+    </>
+  );
+}

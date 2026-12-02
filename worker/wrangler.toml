@@ -1,0 +1,25 @@
+name = "audio-twin-api"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+WEB_ORIGIN = "http://localhost:3000"
+SUNSET_DATE = "2027-03-02T00:00:00.000Z"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "audio_twin"
+database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+migrations_dir = "migrations"
+
+# Nightly re-match + expiry purge (03:17 UTC)
+[triggers]
+crons = ["17 3 * * *"]
+
+# Free Workers rate limiting: 10 writes / minute / IP
+[[unsafe.bindings]]
+name = "RATE_LIMITER"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

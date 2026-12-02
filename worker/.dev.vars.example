@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local dev. Generate ENC_KEY with: openssl rand -base64 32
+ENC_KEY=
+PEPPER=
+# Optional
+TURNSTILE_SECRET=
+RESEND_API_KEY=
+EMAIL_FROM=
