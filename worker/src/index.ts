@@ -26,7 +26,7 @@ type C = Context<{ Bindings: Env; Variables: { entry: EntryRow } }>;
 const personSchema = z.object({
   city: z.string().trim().min(1).max(80),
   country: z.string().trim().length(2).transform((s) => s.toUpperCase()),
-  age: z.number().int().min(16).max(100),
+  age: z.number().int().min(18).max(100),
   sign: z.enum(SIGNS),
   listenTime: z.enum(LISTEN_TIMES),
   // Checked against the clock at request time (Workers report 1970 at startup).
@@ -46,7 +46,7 @@ const createSchema = z.object({
   self: personSchema,
   taste: tasteSchema,
   email: z.string().trim().email().max(200).optional().or(z.literal('').transform(() => undefined)),
-  consents: z.object({ age16: z.literal(true), purpose: z.literal(true), reveal: z.literal(true) }),
+  consents: z.object({ age18: z.literal(true), purpose: z.literal(true), reveal: z.literal(true) }),
   turnstileToken: z.string().optional(),
 });
 const editSchema = z.object({ twin: twinSchema, self: personSchema, taste: tasteSchema });

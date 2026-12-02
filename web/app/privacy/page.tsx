@@ -20,7 +20,7 @@ export default function Privacy() {
         <h2>Legal basis</h2>
         <p>We rely on your consent, which you can withdraw at any time by deleting your card. Data is hosted on Cloudflare and the site is served by Vercel, and may be processed outside your country.</p>
         <h2>Age</h2>
-        <p>You must be 16 or older to use Audio Twin Finder.</p>
+        <p>You must be 18 or older to use Audio Twin Finder.</p>
       </main>
       <Footer />
     </>

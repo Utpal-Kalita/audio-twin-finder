@@ -263,7 +263,7 @@ function Manage({ me, act, onDeleted }: { me: MeResponse; act: (p: string, b?: u
         <div className="confirm-row">
           <label htmlFor="rr" className="label">Why?</label>
           <select id="rr" className="input" style={{ width: 'auto', flex: 1 }} value={reason} onChange={(e) => setReason(e.target.value)}>
-            <option value="fake">Looks fake</option><option value="harassment">Harassment</option><option value="underage">Seems under 16</option><option value="other">Something else</option>
+            <option value="fake">Looks fake</option><option value="harassment">Harassment</option><option value="underage">Seems under 18</option><option value="other">Something else</option>
           </select>
           <button className="btn small" onClick={async () => { await act('/api/match/report', { reason }); setReporting(false); }}>Report and close match</button>
         </div>
