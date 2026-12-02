@@ -336,3 +336,12 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .reader-list li.ok { background: var(--ink); color: var(--acid); }
 .reader-list li svg { width: 16px; height: 16px; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2.5px solid currentColor; border-right-color: transparent; animation: spin 0.8s linear infinite; }
+
+/* ---------- site-wide match banner ---------- */
+.match-banner { display: flex; align-items: center; gap: 12px; padding: 12px max(16px, calc((100% - 1120px) / 2)); background: var(--acid); color: var(--on-bright); font-weight: 800; text-decoration: none; }
+.match-banner:hover { text-decoration: none; }
+.match-banner .go { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.match-banner .go svg { width: 18px; height: 18px; }
+.match-banner .ping { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); flex: none; box-shadow: 0 0 0 0 var(--ink); animation: ping 1.6s var(--ease-out) infinite; }
+@keyframes ping { to { box-shadow: 0 0 0 10px transparent; } }
+@media (max-width: 480px) { .match-banner .go { font-size: 0; } .match-banner .go svg { width: 22px; height: 22px; } }

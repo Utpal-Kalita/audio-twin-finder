@@ -148,6 +148,7 @@ export default function PostPage() {
   const [artists, setArtists] = useState<string[]>(['', '', '', '', '']);
   const [songs, setSongs] = useState<string[]>(['', '', '', '', '']);
   const [email, setEmail] = useState('');
+  const [noEmail, setNoEmail] = useState(false);
   const [consent, setConsent] = useState({ age16: false, purpose: false, reveal: false });
   const [turnstile, setTurnstile] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -193,12 +194,13 @@ export default function PostPage() {
   async function submit() {
     setError(null);
     if (!consent.age16 || !consent.purpose || !consent.reveal) return setError('Please tick all three boxes to post your card.');
+    if (!noEmail && !/^\S+@\S+\.\S+$/.test(email.trim())) return setError('Add your email so we can tell you when your twin turns up, or choose to continue without one.');
     if (SITE_KEY && !turnstile) return setError('Please complete the quick bot check.');
     setBusy(true);
     try {
       const r = await api<{ token: string; status: string }>('/api/entries', {
         method: 'POST', token: null,
-        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), taste: { artists: artists.map((x) => x.trim()).filter(Boolean), songs: songs.map((x) => x.trim()).filter(Boolean) }, email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
+        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), taste: { artists: artists.map((x) => x.trim()).filter(Boolean), songs: songs.map((x) => x.trim()).filter(Boolean) }, email: noEmail ? '' : email.trim(), consents: consent, turnstileToken: turnstile || undefined },
       });
       setToken(r.token);
       router.push(`/me/?new=1#t=${r.token}`);
@@ -256,11 +258,16 @@ export default function PostPage() {
               <label className="check"><input type="checkbox" checked={consent.age16} onChange={(e) => setConsent({ ...consent, age16: e.target.checked })} /><span>I&rsquo;m 16 or older.</span></label>
               <label className="check"><input type="checkbox" checked={consent.purpose} onChange={(e) => setConsent({ ...consent, purpose: e.target.checked })} /><span>My details are used only to find my twin, and I can delete them at any time.</span></label>
               <label className="check"><input type="checkbox" checked={consent.reveal} onChange={(e) => setConsent({ ...consent, reveal: e.target.checked })} /><span>If we match and we both confirm, my twin will see the details about me that matched (city, age, sign, listening time, join date).</span></label>
-              <div className="field">
-                <label htmlFor="em">Email <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></label>
-                <input id="em" type="email" className="input" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <span className="hint">We&rsquo;ll email you when there&rsquo;s a match, and send you a link to get back in. We never show it to anyone. Without it, bookmark the private link you get next.</span>
-              </div>
+              {!noEmail ? (
+                <div className="field">
+                  <label htmlFor="em">Where should we tell you?</label>
+                  <input id="em" type="email" className="input" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                  <span className="hint">Your twin might post days from now. We&rsquo;ll email you the moment they do, plus a link to get back to your card. Stored encrypted, never shown to anyone.</span>
+                  <button type="button" className="linkbtn" style={{ justifySelf: 'start' }} onClick={() => { setNoEmail(true); setError(null); }}>Continue without email</button>
+                </div>
+              ) : (
+                <div className="callout"><Info /><span><b>No email: you&rsquo;ll have to check back yourself.</b> We can&rsquo;t tell you when your twin turns up. Bookmark the private link you get next and open it every few days. <button type="button" className="linkbtn" style={{ minHeight: 0 }} onClick={() => setNoEmail(false)}>Add an email instead</button></span></div>
+              )}
               <Turnstile onToken={setTurnstile} />
               <p className="note" style={{ display: 'flex', gap: 8, alignItems: 'center' }}><Lock width={18} height={18} /> Read the short <Link href="/privacy/">privacy notice</Link>.</p>
             </div>
