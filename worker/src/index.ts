@@ -1,3 +1,4 @@
+import { sendGmail } from './smtp';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
@@ -13,6 +14,9 @@ export interface Env {
   TURNSTILE_SECRET?: string;   // secret: optional, enables bot check
   RESEND_API_KEY?: string;     // secret: optional, enables email
   EMAIL_FROM?: string;         // e.g. "Audio Twin Finder <hello@yourdomain>"
+  GMAIL_USER?: string;         // Gmail SMTP sender (alternative to Resend)
+  GMAIL_APP_PASSWORD?: string; // secret: Google app password for GMAIL_USER
+  MAIL_DAILY_CAP?: string;     // max mails per UTC day (default 100)
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
@@ -181,9 +185,35 @@ async function verifyTurnstile(env: Env, token: string | undefined, ip: string |
   return j.success;
 }
 
+function emailConfigured(env: Env): boolean {
+  return !!((env.GMAIL_USER && env.GMAIL_APP_PASSWORD) || (env.RESEND_API_KEY && env.EMAIL_FROM));
+}
+
+/** Counts this send against a per-day cap (stats table, key mail_YYYYMMDD). Returns false when the cap is reached. */
+async function takeMailSlot(env: Env): Promise<boolean> {
+  const cap = Number(env.MAIL_DAILY_CAP ?? '100') || 100;
+  const key = 'mail_' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const r = await env.DB.prepare(
+    'INSERT INTO stats (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = value + 1 WHERE value < ? RETURNING value',
+  ).bind(key, cap).first<{ value: number }>();
+  return !!r;
+}
+
 async function sendEmail(env: Env, to: string, subject: string, text: string) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
+  if (!emailConfigured(env)) {
     console.log(`[email disabled] to=<redacted> subject=${subject}\n${text}`);
+    return;
+  }
+  if (!(await takeMailSlot(env))) {
+    console.error('email skipped: daily cap reached');
+    return;
+  }
+  if (env.GMAIL_USER && env.GMAIL_APP_PASSWORD) {
+    try {
+      await sendGmail({ user: env.GMAIL_USER, pass: env.GMAIL_APP_PASSWORD, fromName: 'Audio Twin Finder' }, to, subject, text);
+    } catch (e) {
+      console.error('email failed', (e as Error).message);
+    }
     return;
   }
   const r = await fetch('https://api.resend.com/emails', {
@@ -249,7 +279,7 @@ app.post('/api/entries', async (c) => {
   if (!parsed.success) return c.json({ error: 'Some details look wrong.', issues: parsed.error.issues }, 400);
   const d = parsed.data;
   // No email sender configured: never collect an address that could not be used (the card would stay pending forever).
-  if (!c.env.RESEND_API_KEY || !c.env.EMAIL_FROM) d.email = undefined;
+  if (!emailConfigured(c.env)) d.email = undefined;
   if (!(await verifyTurnstile(c.env, d.turnstileToken, c.req.header('cf-connecting-ip')))) return c.json({ error: 'Bot check failed. Please try again.' }, 400);
   if (d.twin.country === d.self.country) return c.json({ error: 'Audio Twins live in different countries. Please check the countries.' }, 400);
 
