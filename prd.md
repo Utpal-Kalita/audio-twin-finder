@@ -255,7 +255,7 @@ Indexes: `(s_city_id, s_sign, status)`, `(t_city_id, t_sign, status)`, `email_ha
 3. Clicking it sets status to `active`, runs matching and sets a session cookie (an HttpOnly, Secure, SameSite=Lax JWT signed with a Worker secret, lasting 30 days, scoped to that one entry).
 4. A returning user requests a new link from "Manage my entry".
 
-Why email: it is the minimum we need to tell someone they matched, it prevents throwaway spam and it needs no username or password. Email goes through **Resend** (free: 3,000 per month, 100 per day) or **MailChannels** through Workers; see the risks in §13.
+Why email: it is the minimum we need to tell someone they matched, it prevents throwaway spam and it needs no username or password. Email goes through **Gmail SMTP** (an app password, sent from the Worker over STARTTLS). All mail types (sign-in links, match alerts, close-match alerts) share one cap of **100 mails per UTC day** (`MAIL_DAILY_CAP`). A close-match alert blocked by the cap isn't marked as sent, so it can go out on a later day.
 
 **Fallback if email limits are hit:** a "no email" mode. The user gets a private **secret link** (a 128-bit token) to bookmark and checks it for matches, with no notifications.
 
@@ -340,7 +340,7 @@ This is the most important section. If something here conflicts with a feature, 
                                                  │(SQL)│   │rate- │   │screen-│
                                                  └─────┘   │limits│   │ shots │
                                                            └──────┘   └───────┘
-                                                Email: Resend API (free tier)
+                                                Email: Gmail SMTP, 100/day cap
 ```
 
 | Layer | Choice | Free-tier limits that matter |
@@ -351,7 +351,7 @@ This is the most important section. If something here conflicts with a feature, 
 | Rate limits | **Workers KV** | 100k reads and 1k writes per day. A write limit is tight, so use the Workers Rate Limiting binding or D1 instead if needed. |
 | Files | **Cloudflare R2** | 10 GB, 1M Class A operations per month, no egress fees |
 | Bot protection | **Cloudflare Turnstile** | Free |
-| Email | **Resend** | 3,000 per month, **100 per day** (the main bottleneck) |
+| Email | **Gmail SMTP** (app password) | Capped at **100 mails per day** across all mail types (the main bottleneck) |
 | Cities | GeoNames `cities15000` subset, bundled as static JSON for autocomplete | — |
 | Admin | Cloudflare Access in front of `/admin` | Free for up to 50 seats |
 

@@ -8,7 +8,9 @@ export type Sign = (typeof SIGNS)[number];
 
 // Order matters: neighbours are "adjacent" (cyclic, late night wraps to morning).
 // TODO before launch: confirm the exact labels used on the 2026 twin card (prd.md §13 Q1).
-export const LISTEN_TIMES = ['morning', 'afternoon', 'evening', 'late_night'] as const;
+// Only "afternoon" is confirmed from real twin cards. "other" covers any label not in this list and is neutral in scoring.
+export const LISTEN_TIMES = ['morning', 'afternoon', 'evening', 'late_night', 'other'] as const;
+const CYCLE = ['morning', 'afternoon', 'evening', 'late_night'] as const;
 export type ListenTime = (typeof LISTEN_TIMES)[number];
 
 export interface Person {
@@ -42,11 +44,12 @@ export function normalizeCity(raw: string): string {
 }
 
 function listenScore(a: ListenTime, b: ListenTime): number {
+  if (a === 'other' || b === 'other') return 0.5; // unknown label: never helps or blocks a match
   if (a === b) return 1;
-  const i = LISTEN_TIMES.indexOf(a);
-  const j = LISTEN_TIMES.indexOf(b);
+  const i = CYCLE.indexOf(a);
+  const j = CYCLE.indexOf(b);
   const d = Math.abs(i - j);
-  return d === 1 || d === LISTEN_TIMES.length - 1 ? 0.5 : 0;
+  return d === 1 || d === CYCLE.length - 1 ? 0.5 : 0;
 }
 
 function joinScore(card: Person, actual: Person): number {

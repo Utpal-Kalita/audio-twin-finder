@@ -1,3 +1,4 @@
+import { sendGmail } from './smtp';
 import { Hono, type Context } from 'hono';
 import { cors } from 'hono/cors';
 import { z } from 'zod';
@@ -11,8 +12,9 @@ export interface Env {
   ENC_KEY: string;             // secret: 32 bytes base64 (AES-GCM)
   PEPPER: string;              // secret: random string for email hashing
   TURNSTILE_SECRET?: string;   // secret: optional, enables bot check
-  RESEND_API_KEY?: string;     // secret: optional, enables email
-  EMAIL_FROM?: string;         // e.g. "Audio Twin Finder <hello@yourdomain>"
+  GMAIL_USER?: string;         // Gmail SMTP sender, the only mail path
+  GMAIL_APP_PASSWORD?: string; // secret: Google app password for GMAIL_USER
+  MAIL_DAILY_CAP?: string;     // max mails per UTC day (default 100)
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
@@ -181,32 +183,52 @@ async function verifyTurnstile(env: Env, token: string | undefined, ip: string |
   return j.success;
 }
 
-async function sendEmail(env: Env, to: string, subject: string, text: string) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM) {
-    console.log(`[email disabled] to=<redacted> subject=${subject}\n${text}`);
-    return;
-  }
-  const r = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to, subject, text }),
-  });
-  if (!r.ok) console.error('email failed', r.status);
+function emailConfigured(env: Env): boolean {
+  return !!(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
 }
 
-async function notify(env: Env, entryId: string, subject: string, text: string) {
+/** Counts this send against a per-day cap (stats table, key mail_YYYYMMDD). Returns false when the cap is reached. */
+async function takeMailSlot(env: Env): Promise<boolean> {
+  const cap = Number(env.MAIL_DAILY_CAP ?? '100') || 100;
+  const key = 'mail_' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const r = await env.DB.prepare(
+    'INSERT INTO stats (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = value + 1 WHERE value < ? RETURNING value',
+  ).bind(key, cap).first<{ value: number }>();
+  return !!r;
+}
+
+/** Sends through Gmail SMTP. Every mail type shares one daily cap. Returns true only if the mail was sent. */
+async function sendEmail(env: Env, to: string, subject: string, text: string): Promise<boolean> {
+  if (!emailConfigured(env)) {
+    console.log(`[email disabled] to=<redacted> subject=${subject}\n${text}`);
+    return false;
+  }
+  if (!(await takeMailSlot(env))) {
+    console.error('email skipped: daily cap reached');
+    return false;
+  }
+  try {
+    await sendGmail({ user: env.GMAIL_USER!, pass: env.GMAIL_APP_PASSWORD!, fromName: 'Audio Twin Finder' }, to, subject, text);
+    return true;
+  } catch (e) {
+    console.error('email failed', (e as Error).message);
+    return false;
+  }
+}
+
+async function notify(env: Env, entryId: string, subject: string, text: string): Promise<boolean> {
   const r = await env.DB.prepare('SELECT email_enc FROM entries WHERE id = ?').bind(entryId).first<{ email_enc: string | null }>();
-  if (!r?.email_enc) return;
-  await sendEmail(env, await decrypt(r.email_enc, env.ENC_KEY), subject, text);
+  if (!r?.email_enc) return false;
+  return sendEmail(env, await decrypt(r.email_enc, env.ENC_KEY), subject, `${text}\n\nIf this landed in your spam folder, please mark it as "Not spam".`);
 }
 
 async function issueMagicLink(env: Env, entryId: string, email: string, purpose: 'verify' | 'login') {
   const token = randomToken();
-  const exp = new Date(Date.now() + 15 * 60_000).toISOString();
+  const exp = new Date(Date.now() + 60 * 60_000).toISOString();
   await env.DB.prepare('INSERT INTO magic_tokens (token_hash, entry_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), entryId, exp).run();
   const link = `${env.WEB_ORIGIN}/me/#magic=${token}`;
   const subject = purpose === 'verify' ? 'Activate your Audio Twin card' : 'Your Audio Twin Finder link';
-  await sendEmail(env, email, subject, `Open this link to ${purpose === 'verify' ? 'activate your card' : 'manage your card'} (valid 15 minutes):\n\n${link}\n\nIf you didn't ask for this, ignore this email.`);
+  await sendEmail(env, email, subject, `Open this link to ${purpose === 'verify' ? 'activate your card' : 'manage your card'} (valid 60 minutes):\n\n${link}\n\nIf this landed in your spam folder, please mark it as "Not spam" so the next alert reaches your inbox.\n\nIf you didn't ask for this, ignore this email.`);
 }
 
 // ---------- app ----------
@@ -248,6 +270,8 @@ app.post('/api/entries', async (c) => {
   const parsed = createSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: 'Some details look wrong.', issues: parsed.error.issues }, 400);
   const d = parsed.data;
+  // No email sender configured: never collect an address that could not be used (the card would stay pending forever).
+  if (!emailConfigured(c.env)) d.email = undefined;
   if (!(await verifyTurnstile(c.env, d.turnstileToken, c.req.header('cf-connecting-ip')))) return c.json({ error: 'Bot check failed. Please try again.' }, 400);
   if (d.twin.country === d.self.country) return c.json({ error: 'Audio Twins live in different countries. Please check the countries.' }, 400);
 
@@ -327,12 +351,15 @@ async function notifyNewSimilar(env: Env, entryId: string) {
     let seen: string[] = [];
     try { seen = JSON.parse(other.similar_notified); } catch { /* reset */ }
     if (seen.includes(pair)) continue;
-    await env.DB.prepare('UPDATE entries SET similar_notified = ?, similar_notified_at = ? WHERE id = ?')
-      .bind(JSON.stringify([...seen, pair].slice(-50)), now(), other.id).run();
     const taste = sim.sharedArtists + sim.sharedSongs;
-    await notify(env, other.id, 'New close match for your Audio Twin card',
+    const sent = await notify(env, other.id, 'New close match for your Audio Twin card',
       `Someone ${sim.percent}% compatible just posted their card${taste ? `, and you share ${taste} of your top artists and songs` : ''}. ` +
       `See what lined up and choose whether to connect (nothing is shared unless you both say yes): ${env.WEB_ORIGIN}/me/`);
+    // Only remember it once it actually went out (not blocked by the daily cap or a send error).
+    if (sent) {
+      await env.DB.prepare('UPDATE entries SET similar_notified = ?, similar_notified_at = ? WHERE id = ?')
+        .bind(JSON.stringify([...seen, pair].slice(-50)), now(), other.id).run();
+    }
   }
 }
 

@@ -4,13 +4,13 @@ compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-WEB_ORIGIN = "http://localhost:3000"
+WEB_ORIGIN = "https://audio-twin-web.roadsense-demo.workers.dev"
 SUNSET_DATE = "2027-03-02T00:00:00.000Z"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "audio_twin"
-database_id = "REPLACE_WITH_ID_FROM_wrangler_d1_create"
+database_id = "2a740a8f-0696-44e8-811a-10e17b7e8d6e"
 migrations_dir = "migrations"
 
 # Nightly re-match + expiry purge (03:17 UTC)

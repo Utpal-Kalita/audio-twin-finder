@@ -22,7 +22,7 @@ Without an email key, emails are printed to the worker log instead of sent. With
 ## Deploy (free tiers)
 1. `cd worker && npx wrangler d1 create audio_twin`, then put the id in `wrangler.toml`.
 2. `npm run db:migrate:remote`
-3. `npx wrangler secret put ENC_KEY` (and the same for `PEPPER`, plus optionally `TURNSTILE_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`).
+3. `npx wrangler secret put ENC_KEY` (and the same for `PEPPER`, plus optionally `TURNSTILE_SECRET`, `GMAIL_USER` and `GMAIL_APP_PASSWORD`).
 4. Set `WEB_ORIGIN` and `SUNSET_DATE` in `wrangler.toml`, then run `npm run deploy`.
 5. Import `web/` into Vercel and set `NEXT_PUBLIC_API_URL` (and `NEXT_PUBLIC_TURNSTILE_SITE_KEY`).
 
