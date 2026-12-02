@@ -263,7 +263,8 @@ app.get('/api/health', (c) => c.json({ ok: true }));
 app.get('/api/stats', async (c) => {
   const { results } = await c.env.DB.prepare('SELECT key, value FROM stats').all<{ key: string; value: number }>();
   const s = Object.fromEntries(results.map((r) => [r.key, r.value]));
-  return c.json({ posts: s.posts ?? 0, matches: s.matches ?? 0, sunsetDate: c.env.SUNSET_DATE }, 200, { 'Cache-Control': 'public, max-age=60' });
+  const w = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM entries WHERE status = 'active'").first<{ n: number }>();
+  return c.json({ posts: s.posts ?? 0, matches: s.matches ?? 0, waiting: w?.n ?? 0, sunsetDate: c.env.SUNSET_DATE }, 200, { 'Cache-Control': 'public, max-age=60' });
 });
 
 app.post('/api/entries', async (c) => {
@@ -345,7 +346,7 @@ async function notifyNewSimilar(env: Env, entryId: string) {
   const me = await env.DB.prepare("SELECT * FROM entries WHERE id = ? AND status = 'active'").bind(entryId).first<EntryRow>();
   if (!me) return;
   const dayAgo = new Date(Date.now() - 20 * 3_600_000).toISOString();
-  for (const { other, sim } of await similarFor(env, me)) {
+  for (const { other, sim } of (await similarFor(env, me)).items) {
     if (!other.email_enc || (other.similar_notified_at && other.similar_notified_at > dayAgo)) continue;
     const pair = await pairHash(me.id, other.id);
     let seen: string[] = [];
@@ -566,13 +567,19 @@ async function similarFor(env: Env, me: EntryRow) {
   const mine = rowToHalves(me);
   const myTaste = rowTaste(me);
   const out: { other: EntryRow; sim: NonNullable<ReturnType<typeof similarity>> }[] = [];
+  let best = 0;
   for (const r of results) {
     const sim = similarity(mine, myTaste, rowToHalves(r), rowTaste(r));
-    if (!sim || sim.percent < SIMILAR_MIN) continue;
+    if (!sim) continue;
     if (await env.DB.prepare('SELECT 1 FROM closed_pairs WHERE pair_hash = ?').bind(await pairHash(me.id, r.id)).first()) continue;
-    out.push({ other: r, sim });
+    best = Math.max(best, sim.percent);
+    if (sim.percent >= SIMILAR_MIN) out.push({ other: r, sim });
   }
-  return out.sort((a, b) => b.sim.percent - a.sim.percent).slice(0, 5);
+  return {
+    items: out.sort((a, b) => b.sim.percent - a.sim.percent).slice(0, 5),
+    eligible: results.length, // active cards from other countries that were compared
+    best,                     // highest score among them, even below the threshold (a number only)
+  };
 }
 
 app.use('/api/similar', auth);
@@ -580,9 +587,10 @@ app.use('/api/similar/*', auth);
 
 app.get('/api/similar', async (c) => {
   const e = c.get('entry');
-  if (e.status !== 'active') return c.json({ items: [] });
-  const items = await similarFor(c.env, e);
+  if (e.status !== 'active') return c.json({ items: [], eligible: 0, best: 0, threshold: SIMILAR_MIN });
+  const { items, eligible, best } = await similarFor(c.env, e);
   return c.json({
+    eligible, best, threshold: SIMILAR_MIN,
     items: await Promise.all(items.map(async ({ other, sim }) => ({
       ref: await encrypt(JSON.stringify({ id: other.id, by: e.id, exp: Date.now() + 3_600_000 }), c.env.ENC_KEY),
       percent: sim.percent,

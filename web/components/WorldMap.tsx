@@ -98,9 +98,16 @@ export function WorldMap({ highlight }: { highlight?: string }) {
         <span>{counts === null ? 'Loading the map…' : spots.length ? <><b>{total.toLocaleString()}</b> cards from <b>{spots.length}</b> {spots.length === 1 ? 'country' : 'countries'}</> : 'The first dots appear once 3 people from a country have posted.'}</span>
         <span>Countries only, never people. A country shows up at 3+ cards.</span>
       </figcaption>
-      <ul className="visually-hidden">
-        {spots.map((s) => <li key={s.code}>{countryName(s.code)}: {s.n} cards</li>)}
-      </ul>
+      {spots.length > 0 && (
+        <ol className="countries" aria-label="Countries with the most cards">
+          {spots.slice(0, 8).map((s) => (
+            <li key={s.code}>
+              <span>{countryName(s.code)}</span>
+              <span>{s.n.toLocaleString()}</span>
+            </li>
+          ))}
+        </ol>
+      )}
     </figure>
   );
 }

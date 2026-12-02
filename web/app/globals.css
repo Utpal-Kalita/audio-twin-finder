@@ -345,3 +345,23 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .match-banner .ping { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); flex: none; box-shadow: 0 0 0 0 var(--ink); animation: ping 1.6s var(--ease-out) infinite; }
 @keyframes ping { to { box-shadow: 0 0 0 10px transparent; } }
 @media (max-width: 480px) { .match-banner .go { font-size: 0; } .match-banner .go svg { width: 22px; height: 22px; } }
+
+/* ---------- share card ---------- */
+.share-card { margin-top: var(--s-8); display: grid; gap: var(--s-5); align-items: center; background: var(--ink-2); border-radius: var(--r-lg); padding: clamp(20px, 4vw, 40px); }
+.share-card h2 { font-size: clamp(1.75rem, 5vw, 2.5rem); }
+.share-copy .note { margin-top: 8px; max-width: 48ch; }
+.share-preview { width: min(240px, 60vw); aspect-ratio: 9 / 16; border-radius: var(--r-md); box-shadow: var(--shadow); background: var(--ink); justify-self: center; }
+@media (min-width: 760px) { .share-card { grid-template-columns: 1fr auto; } }
+
+/* ---------- waiting pool ---------- */
+.pool { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; margin-top: var(--s-2); }
+.pool-num { font-variant-numeric: tabular-nums; }
+
+/* ---------- country list ---------- */
+.countries { list-style: none; margin: var(--s-5) 0 0; padding: 0; display: grid; gap: 6px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); counter-reset: c; }
+.countries li { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--r-md); background: var(--ink-2); font-weight: 700; counter-increment: c; }
+.countries li::before { content: counter(c); color: var(--tangerine); font-weight: 900; font-variant-numeric: tabular-nums; }
+.countries li span:last-child { color: var(--text-dim); font-variant-numeric: tabular-nums; font-weight: 600; }
+.countries .bar { grid-column: 2 / -1; height: 4px; border-radius: 2px; background: var(--tangerine); transform-origin: left; }
+.map .countries { margin: 0; padding: 0 var(--s-5) var(--s-5); }
+.map .countries li { background: var(--ink); }
