@@ -180,3 +180,20 @@ export function similarity(a: EntryHalves, ta: Taste, b: EntryHalves, tb: Taste)
     },
   };
 }
+
+// ---------- Taste Explorer: taste-only compatibility ----------
+
+/**
+ * How much two people's own top 5 lists overlap, 0..100. Artists weigh 60%, songs 40%;
+ * if one kind is missing on either side, the other kind counts fully. A ranking score, not a probability.
+ */
+export function tasteCompatibility(a: Taste, b: Taste): { percent: number; sharedArtists: number; sharedSongs: number } {
+  const sa = overlap(a.artists, b.artists);
+  const ss = overlap(a.songs, b.songs);
+  const ma = Math.min(a.artists.length, b.artists.length);
+  const ms = Math.min(a.songs.length, b.songs.length);
+  const ra = ma ? sa / ma : null;
+  const rs = ms ? ss / ms : null;
+  const score = ra != null && rs != null ? 0.6 * ra + 0.4 * rs : (ra ?? rs ?? 0);
+  return { percent: Math.round(score * 100), sharedArtists: sa, sharedSongs: ss };
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Footer, TopBar } from '@/components/Chrome';
 import { Alert, ArrowRight, Check, Cross, Handshake, Info, Tilde, Trash } from '@/components/Icons';
 import { TwinCard } from '@/components/TwinCard';
+import { ShareCard, ShareSite } from '@/components/Share';
 import { api, getToken, setToken, type MeResponse, type PersonOut, type SimilarItem } from '@/lib/api';
 import { EMAIL_ENABLED, MONTHS, cap, countryName, listenLabel } from '@/lib/constants';
 
@@ -134,6 +135,7 @@ function Ready({ me, fresh, link, act, onDeleted }: { me: MeResponse; fresh: boo
         <TwinCard who="Your card says (your twin)" data={me.twin} tone="tangerine" />
         <TwinCard who="About you" data={me.self} tone="lilac" />
       </div>
+      {me.status !== 'pending_verify' && <ShareCard me={me} />}
       <Manage me={me} act={act} onDeleted={onDeleted} />
     </>
   );
@@ -310,7 +312,13 @@ function ShareHunt() {
 
 function ActiveResult({ me, fresh, act }: { me: MeResponse; fresh: boolean; act: (p: string, b?: unknown) => Promise<void> }) {
   const [items, setItems] = useState<SimilarItem[] | null>(null);
-  useEffect(() => { api<{ items: SimilarItem[] }>('/api/similar').then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
+  const [pool, setPool] = useState<{ eligible: number; best: number; threshold: number; waiting: number | null }>({ eligible: 0, best: 0, threshold: 60, waiting: null });
+  useEffect(() => {
+    api<{ items: SimilarItem[]; eligible: number; best: number; threshold: number }>('/api/similar')
+      .then((r) => { setItems(r.items); setPool((p) => ({ ...p, eligible: r.eligible, best: r.best, threshold: r.threshold })); })
+      .catch(() => setItems([]));
+    api<{ waiting: number }>('/api/stats', { token: null }).then((r) => setPool((p) => ({ ...p, waiting: r.waiting }))).catch(() => {});
+  }, []);
   const hasTaste = me.taste.artists.length + me.taste.songs.length > 0;
   const tell = me.hasEmail
     ? 'We\u2019ll email you the moment an exact twin or someone with similar music taste posts.'
@@ -324,9 +332,20 @@ function ActiveResult({ me, fresh, act }: { me: MeResponse; fresh: boolean; act:
       <>
         <div className="status-hero listening">
           <div className="eq" aria-hidden><i /><i /><i /><i /></div>
-          <h1>{fresh ? 'You\u2019re in. No match yet.' : 'No match yet.'}</h1>
-          <p>Your card is live and listening. {tell}</p>
+          <h1>{fresh ? 'Your twin hasn\u2019t arrived yet.' : 'No match yet.'}</h1>
+          <p>
+            {pool.eligible === 0
+              ? 'You\u2019re early: there are no cards yet from listeners in other countries to compare with.'
+              : `We compared your card with ${pool.eligible.toLocaleString()} ${pool.eligible === 1 ? 'listener' : 'listeners'} in other countries. Your closest so far is ${pool.best}% compatible, and we show matches from ${pool.threshold}%.`}
+            {' '}{tell}
+          </p>
+          {pool.waiting != null && pool.waiting > 1 && (
+            <p className="pool"><b className="pool-num">You&rsquo;re one of {pool.waiting.toLocaleString()} listeners waiting for their twin.</b></p>
+          )}
           {!hasTaste && <p style={{ fontSize: '1rem' }}>Tip: your top 5 artists and songs help us spot close matches.</p>}
+          <div className="hero-actions" style={{ marginTop: 'var(--s-2)' }}>
+            <ShareSite label="Invite friends to raise your odds" />
+          </div>
         </div>
         <ShareHunt />
       </>

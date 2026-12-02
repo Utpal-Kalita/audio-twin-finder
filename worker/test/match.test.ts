@@ -90,3 +90,15 @@ describe('taste overlap with truncated titles', () => {
     expect(similarity(A, none, B, none)!.sharedSongs).toBe(0);
   });
 });
+
+import { tasteCompatibility } from '../src/match';
+describe('tasteCompatibility', () => {
+  it('weights artists 60 / songs 40', () => {
+    const a = { artists: ['x', 'y'], songs: ['s1', 's2'] };
+    expect(tasteCompatibility(a, { artists: ['x', 'y'], songs: ['zz', 'qq'] }).percent).toBe(60);
+    expect(tasteCompatibility(a, a).percent).toBe(100);
+  });
+  it('uses the kind both sides have', () => {
+    expect(tasteCompatibility({ artists: ['x', 'y'], songs: [] }, { artists: ['x', 'q'], songs: ['s'] }).percent).toBe(50);
+  });
+});

@@ -181,6 +181,13 @@ Real-world finding: the 2026 twin card shows **city, age, star sign, usual liste
   `compatibility = 75% × min(card fit A→B, card fit B→A) + 25% × shared top artists and songs`. Using the weaker direction stops a lopsided pair from hiding behind an average. This is a ranking score, not a probability, and the UI calls it a "compatibility score". Without taste lists, the score is the card fit alone.
 - Each close match shows only the percentage, which fields lined up (✓/✗) and the number of shared picks. It never shows the other person's values. "Ask to connect" creates a candidate. The other person must say yes before anything is revealed (same reveal and handle flow as §6.4). Suggestions are encrypted references that expire after 1 hour, so entry ids are never exposed.
 
+### 6.11 Growth helpers (cold start)
+- **Waiting count:** "You're one of N listeners waiting for their twin" (real count of active cards, from `/api/stats.waiting`).
+- **Why there's no match:** the screen tells apart "no cards yet from other countries" and "compared with N listeners; your closest is X%, and we show matches from 60%" (`/api/similar` returns `eligible` and `best`, which are numbers only).
+- **Invite:** the phone's share menu (or a copied link) with the site link only, never card details.
+- **Country list:** the top 8 countries under the map, from the same counts as the map (3+ cards only).
+- **Share card:** a 1080×1920 PNG drawn on the device: top artist, top song, the poster's own country, twin status ("still searching…" / "found, 82% compatible"), the site link and a QR code. It never includes the twin's details. No genre or "personality" label, because we don't collect that data.
+
 ### 6.10 Right after posting, and staying informed
 - After posting, the status page leads with the result: **"We found N close matches"** (list below) or **"You're in. No match yet."**, with "we'll email you when an exact twin or someone with similar music taste posts" (or "check back here" without an email).
 - When a card goes live (or is edited or resumed), everyone it is a close match for gets an email: "Someone 63% compatible just posted…". Each pair is emailed about only once, and each person gets at most one close-match email per day. Exact matches email as before.
@@ -196,6 +203,18 @@ Real-world finding: the 2026 twin card shows **city, age, star sign, usual liste
 A map of **countries, not people**: one dot per country, sized by the number of cards (`/api/map`). A country appears only once it has **3 or more** cards, so no dot can single out a person. There are no cities and no live per-person pins.
 
 ---
+
+### 6.12 Taste Explorer (opt-in)
+
+A way to see listeners with similar taste while waiting for an Audio Twin. It shows **taste only** and is **off by default**.
+
+- **Opt-in:** an unticked checkbox on the post form (shown only when you've entered top artists or songs), or the "Turn on Explore" button on `/explore`. You can turn it off ("Hide me") at any time.
+- **Fair both ways:** you can only browse while you're listed yourself, and only if you've given top artists or songs.
+- **What a listing shows:** an alias derived from a peppered hash ("Listener 7F3A"), country, top 5 artists and songs, and a taste-match % (artists 60% / songs 40%, overlap ÷ shorter list). Names you share are highlighted.
+- **Never shown:** city, age, star sign, listening time, join date, gift song, email, handle, or anything from the twin card. No messaging, no profile pages, no search.
+- **Limits:** up to 40 listings, most similar first; only active or matched cards. Paused, hidden or deleted cards drop out immediately.
+- **Edit my top 5:** `/explore` has a small form (`POST /api/me/taste`) that changes only the taste lists.
+- **API:** `POST /api/me/explore {optIn}`, `GET /api/explore` (auth required). Migration `0004_explore.sql` adds `entries.explore_opt_in`.
 
 ## 7. Data model
 

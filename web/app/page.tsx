@@ -14,6 +14,7 @@ const faqs = [
   ['Why do you ask for my own details too?', 'Your twin’s card describes you: your city, age, sign, listening time and when you joined. We only call it a match when your card describes them and their card describes you. That two-way check stops strangers from being matched by accident.'],
   ['What does my twin see?', 'Before a match: nothing, not even that you exist. When we think we’ve found them, you each answer one question about a gift song. Only if you both say yes do you see the details that matched. A handle is shared only if you both choose to share one.'],
   ['What if it’s the wrong person?', 'Tap “Not my twin” at any step. The match closes for both of you, you’re never paired again, and we keep listening for your real twin.'],
+  ['What is Explore?', 'An optional page where people who switch it on can see each other’s top 5 artists and songs, under an alias with just a country. It never shows anything from your twin card, it’s off unless you turn it on, and you can hide yourself anytime.'],
   ['Will my twin actually be here?', 'Honestly, maybe not. It only works if they post too. Sharing this site (not your card) is the best way to raise the odds.'],
 ];
 
@@ -25,7 +26,7 @@ export default function Home() {
         <section className="wrap hero">
           <div>
             <h1>Somewhere, someone got <em>you</em> as their Audio Twin.</h1>
-            <p className="hero-lede">Post what your twin card says. If your twin posts theirs too, the two cards point at each other, and we tell you both. Nothing is public. Nobody can search for you.</p>
+            <p className="hero-lede">Post what your twin card says. If your twin posts theirs too, the two cards point at each other, and we tell you both. Your card is never public, and nobody can search for you by it.</p>
             <div className="hero-actions">
               <Link href="/post/" className="btn">Post my twin card <ArrowRight /></Link>
               <Link href="/me/" className="btn ghost">I already posted</Link>
@@ -68,7 +69,7 @@ export default function Home() {
           <div className="promise">
             <h2 id="promise">Found only if you both want to be.</h2>
             <ul>
-              <li><EyeOff /><span><b>Nothing is public.</b> No profiles, no list, no search. You only ever hear about your own match.</span></li>
+              <li><EyeOff /><span><b>Your card is never public.</b> No one can browse or search twin cards. You only ever hear about your own match. Sharing your music taste in Explore is optional and off by default.</span></li>
               <li><Lock /><span><b>No real names.</b> Just what&rsquo;s already on the card. No email needed.</span></li>
               <li><Check /><span><b>Two yeses, every step.</b> The reveal and the handle swap each need both of you.</span></li>
               <li><Trash /><span><b>Delete in one tap.</b> Your card and everything linked to it is gone immediately.</span></li>

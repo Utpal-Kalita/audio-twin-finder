@@ -148,6 +148,7 @@ export default function PostPage() {
   const [artists, setArtists] = useState<string[]>(['', '', '', '', '']);
   const [songs, setSongs] = useState<string[]>(['', '', '', '', '']);
   const [email, setEmail] = useState('');
+  const [explore, setExplore] = useState(false);
   const [consent, setConsent] = useState({ age18: false, purpose: false, reveal: false });
   const [turnstile, setTurnstile] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -198,7 +199,7 @@ export default function PostPage() {
     try {
       const r = await api<{ token: string; status: string }>('/api/entries', {
         method: 'POST', token: null,
-        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), taste: { artists: artists.map((x) => x.trim()).filter(Boolean), songs: songs.map((x) => x.trim()).filter(Boolean) }, email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
+        body: { twin: { ...toApi(twin), giftSong: gift.song.trim(), giftArtist: gift.artist.trim() }, self: toApi(self), taste: { artists: artists.map((x) => x.trim()).filter(Boolean), songs: songs.map((x) => x.trim()).filter(Boolean) }, explore, email: email.trim(), consents: consent, turnstileToken: turnstile || undefined },
       });
       setToken(r.token);
       router.push(`/me/?new=1#t=${r.token}`);
@@ -256,6 +257,9 @@ export default function PostPage() {
               <label className="check"><input type="checkbox" checked={consent.age18} onChange={(e) => setConsent({ ...consent, age18: e.target.checked })} /><span>I&rsquo;m 18 or older.</span></label>
               <label className="check"><input type="checkbox" checked={consent.purpose} onChange={(e) => setConsent({ ...consent, purpose: e.target.checked })} /><span>My details are used only to find my twin, and I can delete them at any time.</span></label>
               <label className="check"><input type="checkbox" checked={consent.reveal} onChange={(e) => setConsent({ ...consent, reveal: e.target.checked })} /><span>If we match and we both confirm, my twin will see the details about me that matched (city, age, sign, listening time, join date).</span></label>
+              {artists.some((a) => a.trim()) || songs.some((x) => x.trim()) ? (
+                <label className="check"><input type="checkbox" checked={explore} onChange={(e) => setExplore(e.target.checked)} /><span><b>Optional:</b> show my top artists and songs in Explore, under an alias with my country. Never my card details. I can turn this off anytime.</span></label>
+              ) : null}
               {EMAIL_ENABLED ? (
               <div className="field">
                 <label htmlFor="em">Email <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></label>
