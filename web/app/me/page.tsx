@@ -282,6 +282,32 @@ function Manage({ me, act, onDeleted }: { me: MeResponse; act: (p: string, b?: u
 
 const FIELD_LABELS: [keyof SimilarItem['fields'], string][] = [['city', 'City'], ['age', 'Age'], ['sign', 'Sign'], ['listenTime', 'Listening time'], ['joined', 'Join date']];
 
+
+function ShareHunt() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.origin);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* clipboard blocked */ }
+  };
+  return (
+    <section className="share-hunt" aria-label="Share the hunt">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/share-card.png" alt="Share card reading: My Audio Twin is still searching" width={1200} height={630} />
+      <div>
+        <h2>Still searching? Spread the word.</h2>
+        <p className="note">The more people post their card, the better the chance your twin is one of them.</p>
+        <div className="share-actions">
+          <button className="btn small" type="button" onClick={copy}>{copied ? 'Link copied' : 'Copy site link'} <ArrowRight /></button>
+          <a className="btn ghost small" href="/share-card.png" download="audio-twin-still-searching.png">Save the card</a>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ActiveResult({ me, fresh, act }: { me: MeResponse; fresh: boolean; act: (p: string, b?: unknown) => Promise<void> }) {
   const [items, setItems] = useState<SimilarItem[] | null>(null);
   useEffect(() => { api<{ items: SimilarItem[] }>('/api/similar').then((r) => setItems(r.items)).catch(() => setItems([])); }, []);
@@ -295,12 +321,15 @@ function ActiveResult({ me, fresh, act }: { me: MeResponse; fresh: boolean; act:
   }
   if (items.length === 0) {
     return (
-      <div className="status-hero listening">
-        <div className="eq" aria-hidden><i /><i /><i /><i /></div>
-        <h1>{fresh ? 'You\u2019re in. No match yet.' : 'No match yet.'}</h1>
-        <p>Your card is live and listening. {tell}</p>
-        {!hasTaste && <p style={{ fontSize: '1rem' }}>Tip: your top 5 artists and songs help us spot close matches.</p>}
-      </div>
+      <>
+        <div className="status-hero listening">
+          <div className="eq" aria-hidden><i /><i /><i /><i /></div>
+          <h1>{fresh ? 'You\u2019re in. No match yet.' : 'No match yet.'}</h1>
+          <p>Your card is live and listening. {tell}</p>
+          {!hasTaste && <p style={{ fontSize: '1rem' }}>Tip: your top 5 artists and songs help us spot close matches.</p>}
+        </div>
+        <ShareHunt />
+      </>
     );
   }
   return (
