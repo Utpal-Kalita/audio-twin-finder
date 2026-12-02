@@ -108,7 +108,7 @@ function Ready({ me, fresh, link, act, onDeleted }: { me: MeResponse; fresh: boo
       {me.status === 'pending_verify' && (
         <div className="status-hero waiting">
           <h1>Check your inbox.</h1>
-          <p>We sent a link to activate your card. It works for 15 minutes. Your card starts listening for your twin once you click it.</p>
+          <p>We sent a link to activate your card. It works for 60 minutes. It may land in your spam folder, so check there too and mark it &ldquo;Not spam&rdquo;. Your card starts listening for your twin once you click it.</p>
         </div>
       )}
       {me.status === 'active' && (

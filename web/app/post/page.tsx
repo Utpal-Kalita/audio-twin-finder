@@ -260,7 +260,7 @@ export default function PostPage() {
               <div className="field">
                 <label htmlFor="em">Email <span style={{ fontWeight: 500, color: 'var(--text-dim)' }}>(optional)</span></label>
                 <input id="em" type="email" className="input" autoComplete="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-                <span className="hint">We&rsquo;ll email you when there&rsquo;s a match, and send you a link to get back in. We never show it to anyone. Without it, bookmark the private link you get next.</span>
+                <span className="hint">We&rsquo;ll email you when there&rsquo;s a match, and send you a link to get back in. We never show it to anyone. Check your spam folder: mails come from a new sender and may land there. Without it, bookmark the private link you get next.</span>
               </div>
               ) : (
                 <p className="note">No email needed. After you post, you get a private link: bookmark it, it is the only way back to your card.</p>

@@ -227,16 +227,16 @@ async function sendEmail(env: Env, to: string, subject: string, text: string) {
 async function notify(env: Env, entryId: string, subject: string, text: string) {
   const r = await env.DB.prepare('SELECT email_enc FROM entries WHERE id = ?').bind(entryId).first<{ email_enc: string | null }>();
   if (!r?.email_enc) return;
-  await sendEmail(env, await decrypt(r.email_enc, env.ENC_KEY), subject, text);
+  await sendEmail(env, await decrypt(r.email_enc, env.ENC_KEY), subject, `${text}\n\nIf this landed in your spam folder, please mark it as "Not spam".`);
 }
 
 async function issueMagicLink(env: Env, entryId: string, email: string, purpose: 'verify' | 'login') {
   const token = randomToken();
-  const exp = new Date(Date.now() + 15 * 60_000).toISOString();
+  const exp = new Date(Date.now() + 60 * 60_000).toISOString();
   await env.DB.prepare('INSERT INTO magic_tokens (token_hash, entry_id, expires_at) VALUES (?, ?, ?)').bind(await sha256(token), entryId, exp).run();
   const link = `${env.WEB_ORIGIN}/me/#magic=${token}`;
   const subject = purpose === 'verify' ? 'Activate your Audio Twin card' : 'Your Audio Twin Finder link';
-  await sendEmail(env, email, subject, `Open this link to ${purpose === 'verify' ? 'activate your card' : 'manage your card'} (valid 15 minutes):\n\n${link}\n\nIf you didn't ask for this, ignore this email.`);
+  await sendEmail(env, email, subject, `Open this link to ${purpose === 'verify' ? 'activate your card' : 'manage your card'} (valid 60 minutes):\n\n${link}\n\nIf this landed in your spam folder, please mark it as "Not spam" so the next alert reaches your inbox.\n\nIf you didn't ask for this, ignore this email.`);
 }
 
 // ---------- app ----------
