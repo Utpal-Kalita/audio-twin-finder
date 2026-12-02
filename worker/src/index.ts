@@ -15,6 +15,7 @@ export interface Env {
   GMAIL_USER?: string;         // Gmail SMTP sender, the only mail path
   GMAIL_APP_PASSWORD?: string; // secret: Google app password for GMAIL_USER
   MAIL_DAILY_CAP?: string;     // max mails per UTC day (default 100)
+  MAIL_SIMILAR_DAILY_CAP?: string; // of that, max close-match mails per UTC day (default 30), so sign-in links are never starved
   RATE_LIMITER?: { limit(o: { key: string }): Promise<{ success: boolean }> };
 }
 
@@ -187,10 +188,9 @@ function emailConfigured(env: Env): boolean {
   return !!(env.GMAIL_USER && env.GMAIL_APP_PASSWORD);
 }
 
-/** Counts this send against a per-day cap (stats table, key mail_YYYYMMDD). Returns false when the cap is reached. */
-async function takeMailSlot(env: Env): Promise<boolean> {
-  const cap = Number(env.MAIL_DAILY_CAP ?? '100') || 100;
-  const key = 'mail_' + new Date().toISOString().slice(0, 10).replace(/-/g, '');
+/** Counts this send against a per-day cap (stats table, key <keyPrefix>YYYYMMDD). Returns false when the cap is reached. */
+async function takeMailSlot(env: Env, keyPrefix = 'mail_', cap = Number(env.MAIL_DAILY_CAP ?? '100') || 100): Promise<boolean> {
+  const key = keyPrefix + new Date().toISOString().slice(0, 10).replace(/-/g, '');
   const r = await env.DB.prepare(
     'INSERT INTO stats (key, value) VALUES (?, 1) ON CONFLICT(key) DO UPDATE SET value = value + 1 WHERE value < ? RETURNING value',
   ).bind(key, cap).first<{ value: number }>();
@@ -345,12 +345,19 @@ async function notifyNewSimilar(env: Env, entryId: string) {
   const me = await env.DB.prepare("SELECT * FROM entries WHERE id = ? AND status = 'active'").bind(entryId).first<EntryRow>();
   if (!me) return;
   const dayAgo = new Date(Date.now() - 20 * 3_600_000).toISOString();
+  const similarCap = Number(env.MAIL_SIMILAR_DAILY_CAP ?? '30') || 30;
   for (const { other, sim } of await similarFor(env, me)) {
     if (!other.email_enc || (other.similar_notified_at && other.similar_notified_at > dayAgo)) continue;
     const pair = await pairHash(me.id, other.id);
     let seen: string[] = [];
     try { seen = JSON.parse(other.similar_notified); } catch { /* reset */ }
     if (seen.includes(pair)) continue;
+    // Close-match mail gets at most MAIL_SIMILAR_DAILY_CAP of the shared daily cap, so sign-in links are never starved.
+    // A skipped pair is not marked sent, so it can still go out on a later day.
+    if (!(await takeMailSlot(env, 'mail_similar_', similarCap))) {
+      console.error('close-match email skipped: daily close-match cap reached');
+      continue;
+    }
     const taste = sim.sharedArtists + sim.sharedSongs;
     const sent = await notify(env, other.id, 'New close match for your Audio Twin card',
       `Someone ${sim.percent}% compatible just posted their card${taste ? `, and you share ${taste} of your top artists and songs` : ''}. ` +

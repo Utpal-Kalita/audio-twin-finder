@@ -255,7 +255,7 @@ Indexes: `(s_city_id, s_sign, status)`, `(t_city_id, t_sign, status)`, `email_ha
 3. Clicking it sets status to `active`, runs matching and sets a session cookie (an HttpOnly, Secure, SameSite=Lax JWT signed with a Worker secret, lasting 30 days, scoped to that one entry).
 4. A returning user requests a new link from "Manage my entry".
 
-Why email: it is the minimum we need to tell someone they matched, it prevents throwaway spam and it needs no username or password. Email goes through **Gmail SMTP** (an app password, sent from the Worker over STARTTLS). All mail types (sign-in links, match alerts, close-match alerts) share one cap of **100 mails per UTC day** (`MAIL_DAILY_CAP`). A close-match alert blocked by the cap isn't marked as sent, so it can go out on a later day.
+Why email: it is the minimum we need to tell someone they matched, it prevents throwaway spam and it needs no username or password. Email goes through **Gmail SMTP** (an app password, sent from the Worker over STARTTLS). All mail types (sign-in links, match alerts, close-match alerts) share one cap of **100 mails per UTC day** (`MAIL_DAILY_CAP`). Close-match alerts may use at most **30** of those per day (`MAIL_SIMILAR_DAILY_CAP`), so sign-in links are never starved. A close-match alert blocked by either cap isn't marked as sent, so it can go out on a later day.
 
 **Fallback if email limits are hit:** a "no email" mode. The user gets a private **secret link** (a 128-bit token) to bookmark and checks it for matches, with no notifications.
 
