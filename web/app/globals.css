@@ -345,3 +345,11 @@ select.input { appearance: none; background-image: url("data:image/svg+xml,%3Csv
 .match-banner .ping { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); flex: none; box-shadow: 0 0 0 0 var(--ink); animation: ping 1.6s var(--ease-out) infinite; }
 @keyframes ping { to { box-shadow: 0 0 0 10px transparent; } }
 @media (max-width: 480px) { .match-banner .go { font-size: 0; } .match-banner .go svg { width: 22px; height: 22px; } }
+
+/* ---------- share the hunt (zero-match) ---------- */
+.share-hunt { display: grid; gap: var(--s-5); margin-top: var(--s-6); align-items: center; }
+@media (min-width: 720px) { .share-hunt { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); } }
+.share-hunt img { width: 100%; height: auto; border-radius: var(--r-md); box-shadow: var(--shadow); }
+.share-hunt h2 { font-size: 1.75rem; margin-bottom: var(--s-3); }
+.share-hunt .note { margin-bottom: var(--s-4); }
+.share-hunt .share-actions { display: flex; gap: var(--s-3); flex-wrap: wrap; }
