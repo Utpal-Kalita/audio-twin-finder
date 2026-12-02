@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { MatchBanner } from '@/components/MatchBanner';
 
 export const metadata: Metadata = {
   title: 'Audio Twin Finder: meet your Wrapped Audio Twin',
@@ -11,7 +12,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <head><link rel="preload" href="/fonts/figtree-latin.woff2" as="font" type="font/woff2" crossOrigin="" /></head>
-      <body>{children}</body>
+      <body><MatchBanner />{children}</body>
     </html>
   );
 }
