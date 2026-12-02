@@ -47,7 +47,7 @@ When two posts describe each other, both people are told they matched. Each can 
 | **Music connectors** | Want a pen-pal or music friend abroad | A real contact with someone of similar taste |
 | **Privacy-cautious curious users** | Interested, but wary of strangers | Proof that nothing is public and that they control what is shared |
 
-**Age:** users must be **16+**. We use 16+ rather than 13+ because the product leads to a contact exchange with a stranger; see §9.
+**Age:** users must be **18+**. The product leads to a contact exchange with a stranger; see §9.
 
 ---
 
@@ -285,7 +285,7 @@ This is the most important section. If something here conflicts with a feature, 
 
 ### 9.2 Consent UX
 - Before submitting, there are three separate, unchecked checkboxes:
-  - ☐ I'm 16 or older.
+  - ☐ I'm 18 or older.
   - ☐ I understand my details are used only to find my twin, and I can delete them anytime.
   - ☐ I understand that if we match, my twin will see the details from my card that matched (city, age, sign, listening time, join date).
 - Plain-language privacy notice (one screen long, not legalese) linked from the form.
@@ -310,7 +310,7 @@ This is the most important section. If something here conflicts with a feature, 
 - **Report and block** on every match screen. A block is permanent for the pair. A report freezes the match and queues it for review.
 - **Moderation:** at MVP scale, a simple admin page behind Cloudflare Access (free for up to 50 users). Free-text fields are limited to song, artist and handle, and are length-capped and stripped of HTML.
 - **Handle validation:** rejects phone numbers and street addresses (regex heuristics) with a friendly warning.
-- **Minors:** 16+ age gate. Self-declared ages under 16 are rejected. If the twin card says the twin is under 16, we refuse matching for that entry with a kind message.
+- **Minors:** 18+ age gate. Self-declared ages under 18 are rejected. If the twin card says the twin is under 18, we refuse matching for that entry with a kind message.
 - **Abuse limits:** Turnstile, one active entry per email, edit rate limits, and per-IP submission rate limits (in KV, 1-hour TTL, IP hashed).
 - **No dark patterns:** no "boost your visibility", no countdown pressure, no stored contact without consent.
 
@@ -442,7 +442,7 @@ Tone: playful, warm, music-y, using our **own** visual identity (not Spotify gre
 | **False matches** | Two strangers wrongly connected | Two-way agreement, a hard city and sign gate, the gift-song check, ambiguity holds, reject or report |
 | **Self details are guesses** (e.g. own listening time, join month) | Missed matches | Soft scoring on those fields. Allow year-only join dates. Tips on where to find them. |
 | **Spotify trademark or terms complaint** | Takedown | Neutral name and branding, a clear disclaimer, no API use in the MVP, quick response to any request |
-| **Harassment or unwanted contact** | Real harm | Mutual opt-in for handles, handle-type warnings, report and block, 16+ gate, no public data |
+| **Harassment or unwanted contact** | Real harm | Mutual opt-in for handles, handle-type warnings, report and block, 18+ gate, no public data |
 | **Fake entries or trolling** | Spam, probing | Verified email, Turnstile, one entry per email, edit limits, no search surface |
 | **Screenshots leaking personal information** | Privacy harm | Optional, private, EXIF stripped, crop tip, visible only to the confirmed twin and only with permission |
 | **Sudden viral spike** | Free-tier caps hit | Static frontend on a CDN. Graceful "we're busy, try later" message. D1 read caching. |
@@ -451,7 +451,7 @@ Tone: playful, warm, music-y, using our **own** visual identity (not Spotify gre
 1. What are the **exact labels** on the 2026 twin card for listening time and join date (month and year, or year only)? This affects the enums and scoring.
 2. Is the Spotify pairing **always mutual** (if I'm your twin, are you mine)? If not, two-way agreement could miss real one-sided pairs. One option is a weaker "one-way match" mode, still with mutual consent before any reveal.
 3. Is the twin's city always in a **different country**, or only usually? This decides whether the country check is a hard rule.
-4. Should the age floor be 16 or 18, given that contact is exchanged? (The default here is 16; legal review may prefer 18.)
+4. ~~Should the age floor be 16 or 18?~~ Decided: **18** (Utpal, Dec 3 2026).
 5. Is the sunset 90 days, or "until Wrapped 2027"?
 6. Is email or the secret link the default, given the 100-emails-per-day cap?
 7. Do we offer handle **types** (Instagram, Discord, email) as a dropdown, or free text?

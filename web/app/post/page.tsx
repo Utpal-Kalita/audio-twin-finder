@@ -18,7 +18,7 @@ function validPerson(p: PersonForm): string | null {
   if (!p.city.trim()) return 'Add the city.';
   if (!p.country) return 'Pick the country.';
   const age = Number(p.age);
-  if (!Number.isInteger(age) || age < 16 || age > 100) return 'Age must be a whole number from 16 to 100. Audio Twin Finder is for people 16 and over.';
+  if (!Number.isInteger(age) || age < 18 || age > 100) return 'Age must be a whole number from 18 to 100. Audio Twin Finder is for people 18 and over.';
   if (!p.sign) return 'Pick a star sign.';
   if (!p.listenTime) return 'Pick a listening time.';
   if (!p.joinYear) return 'Pick the year they joined Spotify.';
@@ -148,7 +148,7 @@ export default function PostPage() {
   const [artists, setArtists] = useState<string[]>(['', '', '', '', '']);
   const [songs, setSongs] = useState<string[]>(['', '', '', '', '']);
   const [email, setEmail] = useState('');
-  const [consent, setConsent] = useState({ age16: false, purpose: false, reveal: false });
+  const [consent, setConsent] = useState({ age18: false, purpose: false, reveal: false });
   const [turnstile, setTurnstile] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -192,7 +192,7 @@ export default function PostPage() {
 
   async function submit() {
     setError(null);
-    if (!consent.age16 || !consent.purpose || !consent.reveal) return setError('Please tick all three boxes to post your card.');
+    if (!consent.age18 || !consent.purpose || !consent.reveal) return setError('Please tick all three boxes to post your card.');
     if (SITE_KEY && !turnstile) return setError('Please complete the quick bot check.');
     setBusy(true);
     try {
@@ -253,7 +253,7 @@ export default function PostPage() {
 
           {step === 2 && (
             <div className="panel">
-              <label className="check"><input type="checkbox" checked={consent.age16} onChange={(e) => setConsent({ ...consent, age16: e.target.checked })} /><span>I&rsquo;m 16 or older.</span></label>
+              <label className="check"><input type="checkbox" checked={consent.age18} onChange={(e) => setConsent({ ...consent, age18: e.target.checked })} /><span>I&rsquo;m 18 or older.</span></label>
               <label className="check"><input type="checkbox" checked={consent.purpose} onChange={(e) => setConsent({ ...consent, purpose: e.target.checked })} /><span>My details are used only to find my twin, and I can delete them at any time.</span></label>
               <label className="check"><input type="checkbox" checked={consent.reveal} onChange={(e) => setConsent({ ...consent, reveal: e.target.checked })} /><span>If we match and we both confirm, my twin will see the details about me that matched (city, age, sign, listening time, join date).</span></label>
               {EMAIL_ENABLED ? (
