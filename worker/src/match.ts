@@ -144,8 +144,9 @@ export interface Similarity {
 }
 
 /**
- * Similarity between two entries, 0..100.
- * 75% weight: both cards describing each other (soft, both directions averaged).
+ * Compatibility score between two entries, 0..100. A ranking score, not a probability.
+ * 75% weight: both cards describing each other, using the WEAKER direction
+ *   (min, not average, so a lopsided 9/10 vs 5/10 pair can't hide behind 7/10).
  * 25% weight: overlap of the two people's own top artists/songs.
  * Without taste lists on both sides, the card score alone counts.
  */
@@ -153,7 +154,7 @@ export function similarity(a: EntryHalves, ta: Taste, b: EntryHalves, tb: Taste)
   if (a.id === b.id || a.self.country === b.self.country) return null;
   const ab = softFit(a.twin, b.self);
   const ba = softFit(b.twin, a.self);
-  const card = (ab + ba) / 20; // 0..1
+  const card = Math.min(ab, ba) / 10; // 0..1, weaker direction
   const sa = overlap(ta.artists, tb.artists);
   const ss = overlap(ta.songs, tb.songs);
   const hasTaste = (ta.artists.length || ta.songs.length) && (tb.artists.length || tb.songs.length);

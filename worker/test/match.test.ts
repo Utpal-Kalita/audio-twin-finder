@@ -56,12 +56,16 @@ import { similarity } from '../src/match';
 describe('similarity', () => {
   const none = { artists: [], songs: [] };
   it('exact two-way pair with no taste lists is 100%', () => expect(similarity(A, none, B, none)?.percent).toBe(100));
-  it('near miss (age off by 2, other city) scores a partial percentage', () => {
-    const B3: EntryHalves = { id: 'b3', self: { ...bruno, age: 27, city: 'rio de janeiro' }, twin: alice };
+  it('near miss (age off by 2) scores a partial percentage', () => {
+    const B3: EntryHalves = { id: 'b3', self: { ...bruno, age: 27 }, twin: alice };
     const s = similarity(A, none, B3, none)!;
-    expect(s.percent).toBeGreaterThan(60);
-    expect(s.percent).toBeLessThan(100);
-    expect(s.fields.city).toBe(false);
+    expect(s.percent).toBe(80);
+    expect(s.fields.age).toBe(false);
+  });
+  it('uses the weaker direction, so one-sided fits score low', () => {
+    // A's card fits B4 perfectly (10/10) but B4's card fits A poorly (other city in same country, wrong age: 6/10).
+    const B4: EntryHalves = { id: 'b4', self: bruno, twin: { ...alice, city: 'porto', age: 40 } };
+    expect(similarity(A, none, B4, none)!.percent).toBe(60); // an average would have said 80
   });
   it('shared top artists raise the score', () => {
     const B3: EntryHalves = { id: 'b3', self: { ...bruno, age: 27 }, twin: alice };

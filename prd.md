@@ -178,7 +178,7 @@ Real-world finding: the 2026 twin card shows **city, age, star sign, usual liste
 - The gift song is **optional**. When it's missing, the confirmation step asks "Their card points at you. Want to see the details?"
 - Users can add their **own Wrapped top 5 artists and top 5 songs** (optional, never shown to anyone).
 - When there's no exact two-way match, `/api/similar` lists up to 5 **close matches ≥ 60%**:
-  `percent = 75% × card fit (both directions, city and sign scored rather than gated) + 25% × shared top artists and songs`. Without taste lists, the score is the card fit alone.
+  `compatibility = 75% × min(card fit A→B, card fit B→A) + 25% × shared top artists and songs`. Using the weaker direction stops a lopsided pair from hiding behind an average. This is a ranking score, not a probability, and the UI calls it a "compatibility score". Without taste lists, the score is the card fit alone.
 - Each close match shows only the percentage, which fields lined up (✓/✗) and the number of shared picks. It never shows the other person's values. "Ask to connect" creates a candidate. The other person must say yes before anything is revealed (same reveal and handle flow as §6.4). Suggestions are encrypted references that expire after 1 hour, so entry ids are never exposed.
 
 ### 6.9 Fill from screenshots (OCR)

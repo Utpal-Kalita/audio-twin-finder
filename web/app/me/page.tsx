@@ -150,7 +150,7 @@ function GiftQuestion({ m, act }: { m: NonNullable<MeResponse['match']>; act: (p
   if (m.waitingForThem) {
     return (
       <div className="status-hero waiting">
-        <h1>{m.kind === 'similar' ? `You asked a ${m.percent}% match to connect.` : 'You said yes. Now it\u2019s their turn.'}</h1>
+        <h1>{m.kind === 'similar' ? `You asked someone ${m.percent}% compatible to connect.` : 'You said yes. Now it\u2019s their turn.'}</h1>
         <p>We&rsquo;re waiting for them to say yes. Nothing about either of you is shown until they do. You can cancel with &ldquo;Not my twin&rdquo; below.</p>
       </div>
     );
@@ -165,7 +165,7 @@ function GiftQuestion({ m, act }: { m: NonNullable<MeResponse['match']>; act: (p
   if (m.kind === 'similar' || !m.giftFromTheirCard) {
     return (
       <section className="status-hero found gift-q" aria-labelledby="gq">
-        <h1 id="gq">{m.kind === 'similar' ? <>A <span style={{ fontVariantNumeric: 'tabular-nums' }}>{m.percent}%</span> match wants to connect.</> : 'We may have found your twin.'}</h1>
+        <h1 id="gq">{m.kind === 'similar' ? <>Someone <span style={{ fontVariantNumeric: 'tabular-nums' }}>{m.percent}%</span> compatible wants to connect.</> : 'We may have found your twin.'}</h1>
         <p>{m.kind === 'similar'
           ? 'Their card isn\u2019t an exact fit for you, but it\u2019s close.'
           : 'Their card points at you, and yours points at them.'}
@@ -205,8 +205,8 @@ function Confirmed({ me, act }: { me: MeResponse; act: (p: string, b?: unknown) 
   return (
     <section className="reveal" aria-labelledby="found">
       <div className="status-hero found">
-        <h1 id="found">{m.kind === 'similar' ? `You connected with a ${m.percent}% match.` : 'It\u2019s them. You found your Audio Twin.'}</h1>
-        <p>You both said yes. Here&rsquo;s how your card lines up with what they told us{m.sharedArtists + m.sharedSongs > 0 ? `, and you share ${m.sharedArtists + m.sharedSongs} of your top artists and songs` : ''}.</p>
+        <h1 id="found">{m.kind === 'similar' ? `You connected with someone ${m.percent}% compatible.` : 'It\u2019s them. You found your Audio Twin.'}</h1>
+        <p>You both said yes. Here&rsquo;s how your card lines up with what they told us{m.sharedArtists + m.sharedSongs > 0 ? `, and you share ${m.sharedArtists} top ${m.sharedArtists === 1 ? 'artist' : 'artists'} and ${m.sharedSongs} top ${m.sharedSongs === 1 ? 'song' : 'songs'}` : ''}.</p>
       </div>
       <div className="compare" role="table" aria-label="Your card compared with your twin">
         <div className="crow head" role="row"><span role="columnheader">Your card said</span><span role="columnheader" className="visually-hidden">Match</span><span role="columnheader" className="right">They said</span></div>
@@ -296,17 +296,18 @@ function SimilarList({ act, hasTaste }: { act: (p: string, b?: unknown) => Promi
   return (
     <section aria-labelledby="close" style={{ marginTop: 'var(--s-7)' }}>
       <h2 id="close" style={{ fontSize: 'clamp(1.75rem, 5vw, 2.5rem)' }}>Close matches</h2>
-      <p className="note" style={{ marginTop: 8, maxWidth: '56ch' }}>No exact twin yet. These cards nearly point at yours. You only see the percentage and what lined up. Asking to connect reveals nothing unless they say yes too.</p>
+      <p className="note" style={{ marginTop: 8, maxWidth: '56ch' }}>No exact twin yet. These cards nearly point at yours. The compatibility score ranks how well both cards describe each other (counting the weaker side) plus shared taste. It&rsquo;s a guide, not a probability. Asking to connect reveals nothing unless they say yes too.</p>
       {items.length === 0 ? (
         <p className="callout" style={{ marginTop: 'var(--s-4)' }}><Info /><span>No close matches above 60% yet. {hasTaste ? 'We\u2019ll keep checking.' : 'Adding your top 5 artists and songs can help.'}</span></p>
       ) : (
         <div className="similar">
           {items.map((it) => (
-            <article className="sim" key={it.ref} aria-label={`${it.percent}% match`}>
-              <p className="pct">{it.percent}%<small>match</small></p>
+            <article className="sim" key={it.ref} aria-label={`${it.percent}% compatibility`}>
+              <p className="pct">{it.percent}%<small>compatibility</small></p>
               <ul>
                 {FIELD_LABELS.map(([k, l]) => <li key={k} className={it.fields[k] ? 'yes' : ''}>{it.fields[k] ? <Check /> : <Cross />}{l}</li>)}
-                {it.sharedArtists + it.sharedSongs > 0 && <li className="yes"><Check />{it.sharedArtists + it.sharedSongs} shared top {it.sharedArtists + it.sharedSongs === 1 ? 'pick' : 'picks'}</li>}
+                <li className={it.sharedArtists ? 'yes' : ''}>{it.sharedArtists ? <Check /> : <Cross />}{it.sharedArtists} shared {it.sharedArtists === 1 ? 'artist' : 'artists'}</li>
+                <li className={it.sharedSongs ? 'yes' : ''}>{it.sharedSongs ? <Check /> : <Cross />}{it.sharedSongs} shared {it.sharedSongs === 1 ? 'song' : 'songs'}</li>
               </ul>
               <div className="meter" aria-hidden><span style={{ width: `${it.percent}%` }} /></div>
               <button className="btn small" onClick={() => act('/api/similar/request', { ref: it.ref })}>Ask to connect <ArrowRight /></button>
