@@ -114,10 +114,16 @@ export function normalizeItem(raw: string): string {
   return normalizeCity(raw); // same rules: accents, case, punctuation
 }
 
+/** Same item, allowing for Wrapped's own truncation ("kuch to hua h" vs "kuch to hua hai"). */
+function sameItem(x: string, y: string): boolean {
+  if (x === y) return true;
+  const [s, l] = x.length < y.length ? [x, y] : [y, x];
+  return s.length >= 5 && l.startsWith(s);
+}
+
 function overlap(a: string[], b: string[]): number {
   if (!a.length || !b.length) return 0;
-  const sb = new Set(b);
-  return a.filter((x) => sb.has(x)).length;
+  return a.filter((x) => b.some((y) => sameItem(x, y))).length;
 }
 
 /** Soft card fit: same field weights as `fits`, but city/sign are scored instead of gated. 0..10 */

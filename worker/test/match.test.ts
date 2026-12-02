@@ -72,3 +72,12 @@ describe('similarity', () => {
   });
   it('same country is never similar', () => expect(similarity(A, none, { ...B, self: { ...bruno, country: 'PT' } }, none)).toBeNull());
 });
+
+describe('taste overlap with truncated titles', () => {
+  it('counts a Wrapped-truncated title as the same song', () => {
+    const none = { artists: [], songs: [] };
+    const s = similarity(A, { artists: [], songs: ['kuch to hua h'] }, B, { artists: [], songs: ['kuch to hua hai'] })!;
+    expect(s.sharedSongs).toBe(1);
+    expect(similarity(A, none, B, none)!.sharedSongs).toBe(0);
+  });
+});

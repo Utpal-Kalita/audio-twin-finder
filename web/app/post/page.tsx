@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { TopBar } from '@/components/Chrome';
 import { Alert, ArrowLeft, ArrowRight, Info, Lock } from '@/components/Icons';
 import { api, setToken } from '@/lib/api';
+import { ScreenshotReader, type ReadResult } from '@/components/ScreenshotReader';
 import { LISTEN_TIMES, MONTHS, SIGNS, countries } from '@/lib/constants';
 
 interface PersonForm { city: string; country: string; age: string; sign: string; listenTime: string; joinYear: string; joinMonth: string }
@@ -154,6 +155,26 @@ export default function PostPage() {
   const top = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => { top.current?.focus(); }, [step]);
+  const [filled, setFilled] = useState<string | null>(null);
+
+  function applyRead(r: ReadResult) {
+    const got: string[] = [];
+    if (r.twin) {
+      const t = r.twin;
+      const lower = t.countryName?.toLowerCase();
+      const code = lower ? countries().find((c) => c.name.toLowerCase() === lower)?.code : undefined;
+      setTwin((cur) => ({
+        city: t.city ?? cur.city, country: code ?? cur.country, age: t.age ? String(t.age) : cur.age,
+        sign: t.sign ?? cur.sign, listenTime: t.listenTime ?? cur.listenTime,
+        joinYear: t.joinYear ? String(t.joinYear) : cur.joinYear, joinMonth: t.joinMonth ? String(t.joinMonth) : cur.joinMonth,
+      }));
+      got.push('your twin card');
+    }
+    const pad = (xs: string[]) => [...xs, '', '', '', '', ''].slice(0, 5);
+    if (r.artists?.length) { setArtists(pad(r.artists)); got.push(`${r.artists.length} top artists`); }
+    if (r.songs?.length) { setSongs(pad(r.songs)); got.push(`${r.songs.length} top songs`); }
+    setFilled(got.length ? `Filled in ${got.join(', ')}. Please check each field.` : 'We couldn\u2019t read those. Try a sharper screenshot, or fill it in by hand.');
+  }
 
   function next() {
     setError(null);
@@ -204,6 +225,8 @@ export default function PostPage() {
         <p className="sub">{subs[step]}</p>
 
         <form onSubmit={(e) => { e.preventDefault(); step < 2 ? next() : submit(); }} noValidate>
+          {step === 0 && <ScreenshotReader onRead={applyRead} />}
+          {filled && step < 2 && <p className="callout" role="status" style={{ marginTop: 'var(--s-4)' }}><Info />{filled}</p>}
           {step === 0 && (
             <div className="panel tangerine">
               <PersonFields value={twin} onChange={setTwin} whose="twin" />

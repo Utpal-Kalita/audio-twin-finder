@@ -181,6 +181,12 @@ Real-world finding: the 2026 twin card shows **city, age, star sign, usual liste
   `percent = 75% × card fit (both directions, city and sign scored rather than gated) + 25% × shared top artists and songs`. Without taste lists, the score is the card fit alone.
 - Each close match shows only the percentage, which fields lined up (✓/✗) and the number of shared picks. It never shows the other person's values. "Ask to connect" creates a candidate. The other person must say yes before anything is revealed (same reveal and handle flow as §6.4). Suggestions are encrypted references that expire after 1 hour, so entry ids are never exposed.
 
+### 6.9 Fill from screenshots (OCR)
+- Users can pick their Audio Twin, "Your top artists" and "Your top songs" screenshots. **tesseract.js reads them in the browser**, so images are never uploaded. Every field stays editable, and manual entry still works.
+- The type of slide is detected from its text. Songs get a second OCR pass over only the text column (right of the album covers).
+- Tested on real 2026 slides: the twin card and top artists were 100% correct, and all 5 song titles came through (with Wrapped's own truncation, which matching tolerates by prefix).
+- Server-side engines such as RapidOCR were considered and rejected for the MVP: they don't run on Workers, and they would require uploading screenshots.
+
 ### 6.8 World map (landing page)
 A map of **countries, not people**: one dot per country, sized by the number of cards (`/api/map`). A country appears only once it has **3 or more** cards, so no dot can single out a person. There are no cities and no live per-person pins.
 
